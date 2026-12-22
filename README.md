@@ -493,3 +493,9 @@ python server.py
 - [Installation guide](documentation/installation-guide.md)
 - [Testing documentation](documentation/testing-documentation.md)
 - [Project structure](documentation/project-structure.md)
+
+## Live deployment
+
+- **Live application:** https://jonas2026.pythonanywhere.com
+- **GitHub repository:** https://github.com/jonasthedeveloper/McShift
+- **PythonAnywhere domain:** jonas2026.pythonanywhere.com
