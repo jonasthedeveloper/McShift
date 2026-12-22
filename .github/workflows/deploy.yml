@@ -1,0 +1,46 @@
+name: Tests and deploy to PythonAnywhere
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run SHIFTWISE tests
+        run: sh tests/run.sh
+
+  deploy:
+    name: Deploy to PythonAnywhere
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upload application files and reload the web app
+        env:
+          PYTHONANYWHERE_USERNAME: ${{ secrets.PYTHONANYWHERE_USERNAME }}
+          PYTHONANYWHERE_API_TOKEN: ${{ secrets.PYTHONANYWHERE_API_TOKEN }}
+          PYTHONANYWHERE_DOMAIN: ${{ secrets.PYTHONANYWHERE_DOMAIN }}
+          PYTHONANYWHERE_HOST: ${{ vars.PYTHONANYWHERE_HOST || 'www.pythonanywhere.com' }}
+          PYTHONANYWHERE_PATH: ${{ vars.PYTHONANYWHERE_PATH || 'shiftwise' }}
+        run: python scripts/deploy_pythonanywhere.py

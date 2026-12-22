@@ -1,0 +1,33 @@
+# Secrets and runtime data — never commit
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.sqlite3
+backups/
+uploads/
+storage/documents/*
+storage/signatures/*
+storage/processed/*
+!storage/documents/.gitkeep
+!storage/signatures/.gitkeep
+!storage/processed/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Packages and local artifacts
+*.zip
+screenshots/_preview-*
+screenshots/_tmp-*
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

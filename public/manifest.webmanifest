@@ -1,0 +1,12 @@
+{
+  "name": "McShift – Employee Schedule & Workforce Management System",
+  "short_name": "McShift",
+  "description": "Employee schedule, working hours, earnings and overtime management.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F7F8",
+  "theme_color": "#DA291C",
+  "icons": [
+    {"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
