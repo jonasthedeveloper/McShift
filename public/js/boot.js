@@ -93,22 +93,38 @@ let authNotice = null;
 
 function authFeaturesHtml() {
   const points = [
-    ["upload", "Smart Schedule Recognition", "Upload and organize employee work schedules."],
-    ["clock", "Duty Hours Tracking", "Monitor actual working hours based on assigned shifts."],
-    ["wallet", "Salary & Overtime Monitoring", "Keep track of estimated earnings and approved overtime."],
-    ["calendar", "Crew Schedule Management", "Access organized work schedules and attendance information."]
+    ["calendar", "Instant Schedule Access", "View your shifts anytime, anywhere right on your phone."],
+    ["clock", "Know Your Duty &amp; Hours", "See your assigned roles, break times, and total work hours."],
+    ["swap", "Easy Shift Management", "Trade shifts with teammates or request rest days in seconds."],
+    ["bell", "Never Miss a Shift Update", "Get notified instantly when new schedules are published."]
   ];
   return `<ul class="auth-points">${points.map(([icon, title, text]) =>
     `<li><span class="auth-point-icon">${ic(icon)}</span><div><b>${title}</b><span>${text}</span></div></li>`).join("")}</ul>`;
 }
-function authBrandHtml(heading, copy, foot) {
+function authBrandHtml(foot) {
+  const mArch = "M0 260V150a75 75 0 0 1 150 0v110M150 260V150a75 75 0 0 1 150 0v110";
+  const marks = [
+    [-110, -40, 1.15, -8, "#FFD45A", .14],
+    [520, -90, 1.35, 10, "#FFB13B", .16],
+    [-80, 430, .72, 6, "#FFE08A", .20],
+    [545, 350, .95, -12, "#FFC72C", .15],
+    [-140, 760, 1.25, -5, "#FFB13B", .14],
+    [500, 690, .78, 8, "#FFD45A", .18],
+    [330, 20, .34, 12, "#FFE08A", .22],
+    [40, 250, .28, -14, "#FFD45A", .20],
+    [700, 470, .32, 15, "#FFE08A", .18]
+  ].map(([x, y, s, r, color, op], i) =>
+    `<g transform="translate(${x} ${y}) scale(${s}) rotate(${r} 150 167)"><path class="m-mark" style="--md:${(i * 0.85).toFixed(2)}s" d="${mArch}" fill="none" stroke="${color}" stroke-opacity="${op}" stroke-width="46" stroke-linecap="round"/></g>`).join("");
   return `<section class="auth-brand">
-      <div class="auth-deco" aria-hidden="true"></div>
+      <div class="auth-deco" aria-hidden="true">
+        <svg class="auth-ms" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" focusable="false">${marks}</svg>
+      </div>
       <div class="brand auth-logo">${logoMark()}${wordmarkHtml()}</div>
       <div class="auth-copy">
-        <span class="auth-tagline">Your Work Schedule, Hours, and Earnings in One Place.</span>
-        <h1>${heading}</h1>
-        <p>${copy}</p>
+        <span class="auth-tagline">CREW-FIRST SCHEDULES &amp; SHIFTS</span>
+        <h1>Join Your Team.<br>Get Your Schedule Fast.</h1>
+        <p>No more messy paper schedules. View your shifts, track your hours, and coordinate with your team in one easy place.</p>
+        <span class="auth-highlight">✨ 100% Crew-First Web App</span>
       </div>
       ${authFeaturesHtml()}
       <p class="auth-foot">${foot || "McShift · Employee Schedule &amp; Workforce Management System"}</p>
@@ -125,23 +141,26 @@ function loginScreen() {
     : "";
   $("#app").innerHTML = `
     <div class="auth">
-      ${authBrandHtml("Manage Your Work.<br>Track Your Progress.", "An organized workspace for managing employee schedules, tracking working hours, monitoring earnings, and handling overtime activities.")}
+      ${authBrandHtml()}
       <section class="auth-panel">
         <div class="auth-card">
           <div class="auth-mobile auth-mobile-logo">${logoMark()}${wordmarkHtml()}</div>
           <div class="auth-card-head">
-            <span class="eyebrow">Welcome back</span>
-            <h2>Sign In</h2>
-            <p class="muted">Sign in to your McShift workspace.</p>
+            <span class="eyebrow">Welcome Crew Member</span>
+            <h2>Sign In to Your Shift</h2>
+            <p class="muted">Enter your account to view your schedule.</p>
           </div>
           <div id="authFlash">${flash}</div>
           <form id="loginForm" novalidate>
-            <div class="field"><label for="lu">Username</label><input id="lu" name="username" autocomplete="username" required autocapitalize="none" spellcheck="false" placeholder="Enter your username"></div>
-            <div class="field"><div class="label-row"><label for="lp">Password</label><a class="auth-link" href="#/forgot">Forgot Password?</a></div><input id="lp" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password"></div>
+            <div class="field"><label for="lu">Username</label>
+              <div class="input-wrap"><span class="input-icon" aria-hidden="true">${ic("user")}</span><input id="lu" name="username" autocomplete="username" required autocapitalize="none" spellcheck="false" placeholder="Enter your username"></div></div>
+            <div class="field"><div class="label-row"><label for="lp">Password</label><a class="auth-link" href="#/forgot">Forgot Password?</a></div>
+              <div class="input-wrap"><span class="input-icon right" aria-hidden="true">${ic("lock")}</span><input id="lp" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password"></div></div>
             <div class="form-error" id="loginErr" hidden></div>
-            <button class="btn primary lg block" id="loginBtn" type="submit">Sign In</button>
+            <button class="btn primary lg block auth-submit" id="loginBtn" type="submit">Sign In</button>
           </form>
-          <p class="auth-switch">New to McShift? <a href="#/register">Create an account</a></p>
+          <p class="auth-switch">Don't have an account? <a href="#/register">Join your team</a></p>
+          <p class="auth-help"><a href="#/forgot">Need help signing in?</a></p>
         </div>
         <p class="auth-legal">McShift · Employee Schedule &amp; Workforce Management System</p>
       </section>
@@ -174,7 +193,7 @@ function authShellHtml({ docTitle, heading, copy, title, sub, card, foot }) {
   $("#modal-root").innerHTML = "";
   $("#app").innerHTML = `
     <div class="auth">
-      ${authBrandHtml(heading, copy, foot)}
+      ${authBrandHtml(foot)}
       <section class="auth-panel">
         <div class="auth-card">
           <div class="auth-mobile auth-mobile-logo">${logoMark()}${wordmarkHtml()}</div>
@@ -440,7 +459,7 @@ function passwordScreen() {
   $("#modal-root").innerHTML = "";
   $("#app").innerHTML = `
     <div class="auth">
-      ${authBrandHtml("Choose a private password.", "Your account still uses a temporary password. Set your own password before you continue. Only you should know it.", "Signed in as @" + esc(me.username))}
+      ${authBrandHtml("Signed in as @" + esc(me.username))}
       <section class="auth-panel">
         <div class="auth-card">
           <div class="auth-mobile auth-mobile-logo">${logoMark()}${wordmarkHtml()}</div>
