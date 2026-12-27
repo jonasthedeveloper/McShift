@@ -81,7 +81,7 @@ function admUpload() {
     try { settings = await call("settings"); Object.assign(appInfo, settings); } catch (e) { /* keep defaults */ }
     const ocrTest = `<div class="form-actions"><button type="button" class="btn soft sm" id="ocrTestBtn">${ic("refresh")} Test AI connection</button></div><div id="ocrTestResult"></div>`;
     const ocrNote = settings.ocr_configured
-      ? `<div class="success-box">${ic("check")}<div><b>AI schedule scanning is configured.</b><p>PDF, JPG, JPEG, PNG and WebP schedules are read by the Google Gemini API (model: ${esc(settings.ocr_model)}). It reads the table layout, employee names, dates, military-time duty hours, stations, breaks and OFF/RD cells, then returns structured data for review. CSV and XLSX are read directly. Nothing is published without your confirmation.</p>${settings.ocr_key_state === "unusual" ? `<p><b>Check the key format:</b> the saved key does not look like a Google AI Studio key. Gemini keys usually start with <span class="code-inline">AIza</span> or <span class="code-inline">AQ.</span>. Use Test AI connection to check it.</p>` : ""}${ocrTest}</div></div>`
+      ? `<div class="success-box">${ic("check")}<div><b>AI schedule scanning is configured.</b><p>PDF, JPG, JPEG, PNG and WebP schedules are read by the Google Gemini API (model: ${esc(settings.ocr_model)}). It reads the table layout, employee names, dates, military-time duty hours, stations, breaks and OFF/RD cells, then returns structured data. After an AI upload, rows that match a registered employee account and have clear values are published automatically to that account. Names that do not match any account are skipped. Rows with close-name matches, unclear values or unknown stations stay in review. CSV and XLSX are read directly and always go to review first.</p>${settings.ocr_key_state === "unusual" ? `<p><b>Check the key format:</b> the saved key does not look like a Google AI Studio key. Gemini keys usually start with <span class="code-inline">AIza</span> or <span class="code-inline">AQ.</span>. Use Test AI connection to check it.</p>` : ""}${ocrTest}</div></div>`
       : `<div class="warn-box">${ic("alert")}<div><b>AI scanning credentials are missing.</b><p>CSV and XLSX uploads work. PDF, JPG, JPEG, PNG and WebP need <span class="code-inline">GEMINI_API_KEY</span> in the server .env file or host environment. Add it and restart the server. A photo or PDF upload stops with a clear error while the key is missing; nothing is published.</p>${ocrTest}</div></div>`;
 
     host.innerHTML = `
@@ -98,7 +98,7 @@ function admUpload() {
               <input id="fileInput" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,image/jpeg,image/png,image/webp,application/pdf">
             </label>
             <div id="uploadMsg"></div>
-            <p class="note">Photos of printed schedules are analyzed by AI, not by simple text extraction. The AI reads the actual table: employee rows, date columns or hour columns (0–23), colored station blocks, military-time duty hours, breaks, OFF/RD and empty cells. A 100-row printed schedule is supported. Always check the preview before publishing.</p>
+            <p class="note">Photos of printed schedules are analyzed by AI, not by simple text extraction. The AI reads the actual table: employee rows, date columns or hour columns (0–23), colored station blocks, military-time duty hours, breaks, OFF/RD and empty cells. A 100-row printed schedule is supported. Rows for registered accounts publish automatically when the reading is clear. Always check the result against the original document.</p>
           </div>
         </div>
         <div class="card">
@@ -107,9 +107,9 @@ function admUpload() {
             <div class="timeline">
               <div class="timeline-item"><span class="avatar">1</span><div class="timeline-body"><b>Upload schedule</b><p>Admin uploads one printed schedule photo, image or PDF. The file type is checked from its bytes and the original file is stored for reference.</p></div></div>
               <div class="timeline-item"><span class="avatar">2</span><div class="timeline-body"><b>AI scanning</b><p>The AI vision reader analyzes the actual document structure and returns structured JSON: dates, names, start/end times, stations, breaks and OFF/RD/empty cells, with confidence and unclear flags.</p></div></div>
-              <div class="timeline-item"><span class="avatar">3</span><div class="timeline-body"><b>Employee matching</b><p>Exact unique names match automatically. Slight spelling or OCR differences are marked NEEDS REVIEW with suggestions. Unknown names are UNMATCHED and never create accounts or borrow another employee's account.</p></div></div>
-              <div class="timeline-item"><span class="avatar">4</span><div class="timeline-body"><b>Review and correction</b><p>Check recognized names, statuses, confidence, dates, stations, times and breaks. Correct errors, confirm close matches, skip rows that are not employees, and save progress.</p></div></div>
-              <div class="timeline-item"><span class="avatar">5</span><div class="timeline-body"><b>Publish</b><p>After your confirmation, shifts are saved to the correct employee accounts, appear in each employee's own dashboard and trigger the existing notification system.</p></div></div>
+              <div class="timeline-item"><span class="avatar">3</span><div class="timeline-body"><b>Employee matching</b><p>A printed name matches a real active account by full name, first name (when unique), or username. Rows that match no account are skipped. Slight spelling differences are marked NEEDS REVIEW with suggestions and never borrow another account.</p></div></div>
+              <div class="timeline-item"><span class="avatar">4</span><div class="timeline-body"><b>Review and correction</b><p>When every matched row is clear, the schedule publishes right away to those accounts. If a row has a close-name suggestion, unclear value, unknown station or hour mismatch, the whole file waits here for correction, confirmation or skipping.</p></div></div>
+              <div class="timeline-item"><span class="avatar">5</span><div class="timeline-body"><b>Publish</b><p>Published shifts appear in each employee's own dashboard and trigger the existing notification system. Use Create revision to change a published schedule.</p></div></div>
             </div>
           </div>
         </div>
@@ -149,7 +149,12 @@ function admUpload() {
         const draft = await call("upload", { filename: file.name, data, allow_duplicate: !!allowDuplicate });
         clearInterval(timer);
         adminState.draft = draft;
-        toast(`Extracted ${draft.rows.length} employee row(s). Review the data before publishing.`, "success");
+        if (draft.auto_published) {
+          const auto = draft.auto_result || {};
+          toast(`Published automatically to ${auto.employees || 0} registered employee account(s). Names without an account were skipped.`, "success");
+        } else {
+          toast(`Extracted ${draft.rows.length} employee row(s). Review the data before publishing.`, "success");
+        }
         location.hash = "#ocr";
       } catch (e) {
         clearInterval(timer);

@@ -18,7 +18,8 @@ from app import db, reader, schedule
 
 TEST_FILENAMES = ("printed-schedule.png", "Revision of printed-schedule.png",
                   "scanned-pages.pdf", "today.png", "photo.webp",
-                  "charles.png", "ervin.png", "cancelled.png", "dict.png")
+                  "charles.png", "ervin.png", "cancelled.png", "dict.png",
+                  "auto.png", "later.png")
 
 TODAY = date.today().isoformat()
 FAKE_KEY = "test-gemini-key"
@@ -265,10 +266,14 @@ class TestAIScan(Base):
         self.assertEqual(rows["JOSH"]["status"], "NEEDS REVIEW")
         self.assertTrue(any("MDC is not in the station guide" in i for i in rows["JOSH"]["issues"]))
         self.assertEqual(rows["JOSHUA"]["status"], "VERIFIED")
+        # Printed date codes are removed; the unique real account matches and is ready.
         myca = rows["MYCA 06/10"]
-        self.assertEqual((myca["user_id"], myca["status"]), (None, "NEEDS REVIEW"))
-        self.assertEqual(myca["match_candidates"][0]["user_id"], self.ids["ai.myca"])
-        self.assertGreaterEqual(myca["match_candidates"][0]["score"], 0.9)
+        self.assertEqual((myca["user_id"], myca["status"], myca["match_method"]),
+                         (self.ids["ai.myca"], "VERIFIED", "exact"))
+        self.assertEqual(myca["match_candidates"], [])
+        # Any flagged or unmatched row keeps the whole file in review, not auto-published.
+        self.assertFalse(d["auto_published"])
+        self.assertFalse(d["published"])
 
         # Unknown employees are unmatched and no account is created.
         unknown = rows["UNKNOWN CREW"]
@@ -295,7 +300,7 @@ class TestAIScan(Base):
         # Authorized revision: fix matches, confirm the low-confidence row, skip unknown/non-employees.
         fixed = d["rows"]
         by_name = {r["name"]: r for r in fixed}
-        for name, target in (("Bem Demo", self.ben), ("MYCA 06/10", self.ids["ai.myca"])):
+        for name, target in (("Bem Demo", self.ben),):
             r = by_name[name]
             r["user_id"] = target
             r["match_method"] = "manual"
@@ -440,6 +445,10 @@ class TestAIScan(Base):
         raw = b"%PDF-1.4\n" + b"fake multi-page scanned schedule 2031-06" * 5 + b"\n%%EOF\n"
         s, d = admin.req("/api/upload", upload_body("scanned-pages.pdf", raw))
         self.assertEqual(s, 200, d)
+        # Every row matches a real account and is clear, so the file publishes at once.
+        self.assertTrue(d["auto_published"])
+        self.assertTrue(d["published"])
+        self.assertEqual(d["auto_result"], {"published": 5, "employees": 2, "added": 5, "updated": 0})
         req = last_request()
         part = req["body"]["contents"][0]["parts"][0]
         self.assertEqual(part["inlineData"]["mimeType"], "application/pdf")
@@ -459,9 +468,6 @@ class TestAIScan(Base):
         self.assertEqual(cara["details"][dates[2]]["station_name"], "Grill Eggs")
         self.assertEqual(cara["issues"], [])
 
-        s, pub = admin.req("/api/publish", {"id": d["id"], "rows": d["rows"]})
-        self.assertEqual(s, 200, pub)
-        self.assertEqual(pub, {"published": 5, "employees": 2, "added": 5, "updated": 0})
         ana_shifts = admin.req(f"/api/shifts?user_id={self.ana}&from={dates[0]}&to={dates[2]}")[1]
         # Empty cell on 2031-06-02 is recognized as no shift and skipped; no shift is invented.
         self.assertEqual([(x["day"], x["start"], x["end"], x["off"]) for x in ana_shifts], [
@@ -487,8 +493,8 @@ class TestAIScan(Base):
         raw = b"\x89PNG\r\n\x1a\n" + b"today-dashboard-station-test" * 6
         s, d = admin.req("/api/upload", upload_body("today.png", raw))
         self.assertEqual(s, 200, d)
-        s, pub = admin.req("/api/publish", {"id": d["id"], "rows": d["rows"]})
-        self.assertEqual(s, 200, pub)
+        self.assertTrue(d["auto_published"])
+        self.assertTrue(d["published"])
         emp = Client("employee")
         dash = emp.req("/api/dashboard")[1]
         today = dash["today_shift"]
@@ -498,6 +504,53 @@ class TestAIScan(Base):
         mine = next(x for x in dash["upcoming"] if x["day"] == TODAY)
         self.assertEqual((mine["station"], mine["break_minutes"]), ("TS", 30))
         self.assertEqual(dash["next"]["station"], "TS")
+
+    def test_auto_publish_real_accounts_skip_unregistered_and_rematch(self):
+        admin = self.admin
+        day = "2031-11-03"
+        payload = {
+            "layout": "hour_timeline", "year": 2031, "dates": [day], "warnings": [],
+            "employees": [
+                {"name": "ANA", "name_confidence": 0.98,
+                 "cells": [cell(day, "07:00", "13:00", station="TS", confidence=0.95)]},
+                {"name": "NOT REGISTERED", "name_confidence": 0.98,
+                 "cells": [cell(day, "09:00", "15:00", station="FCR", confidence=0.95)]},
+            ],
+        }
+        set_reply(*gemini_reply(payload))
+        raw = b"\x89PNG\r\n\x1a\n" + b"auto-publish-registered-crew-photo" * 6
+        s, d = admin.req("/api/upload", upload_body("auto.png", raw))
+        self.assertEqual(s, 200, d)
+        # ANA is the registered account 'Ana'; the unregistered name is skipped.
+        self.assertTrue(d["auto_published"])
+        self.assertEqual(d["auto_result"], {"published": 1, "employees": 1, "added": 1, "updated": 0})
+        rows = {r["name"]: r for r in d["rows"]}
+        self.assertEqual(rows["ANA"]["user_id"], self.ana)
+        self.assertEqual(rows["ANA"]["status"], "VERIFIED")
+        self.assertTrue(rows["NOT REGISTERED"]["skip"])
+        own = [x for x in admin.req(f"/api/shifts?user_id={self.ana}&from={day}&to={day}")[1]]
+        self.assertEqual([(x["start"], x["end"], x["station"]) for x in own], [("07:00", "13:00", "TS")])
+
+        # Account registered after the upload: opening the draft matches it again.
+        later = {
+            "layout": "hour_timeline", "year": 2031, "dates": [day], "warnings": [],
+            "employees": [{"name": "NEWBIE", "name_confidence": 0.98,
+                           "cells": [cell(day, "08:00", "14:00", station="GR", confidence=0.95)]}],
+        }
+        set_reply(*gemini_reply(later))
+        raw2 = b"\x89PNG\r\n\x1a\n" + b"new-account-registers-later-photo" * 6
+        s, d2 = admin.req("/api/upload", upload_body("later.png", raw2))
+        self.assertEqual(s, 200, d2)
+        self.assertFalse(d2["auto_published"])
+        self.assertEqual((d2["rows"][0]["user_id"], d2["rows"][0]["status"]), (None, "UNMATCHED"))
+        ids = ensure_staff(admin, [("ai.newbie", "Newbie")])
+        s, refreshed = admin.req("/api/draft", {"id": d2["id"]})
+        self.assertEqual(s, 200, refreshed)
+        self.assertEqual((refreshed["rows"][0]["user_id"], refreshed["rows"][0]["status"]),
+                         (ids["ai.newbie"], "VERIFIED"))
+        s, pub = admin.req("/api/publish", {"id": d2["id"], "rows": refreshed["rows"]})
+        self.assertEqual(s, 200, pub)
+        self.assertEqual(pub, {"published": 1, "employees": 1, "added": 1, "updated": 0})
 
     def test_webp_upload_and_printed_hours_mismatch(self):
         admin = self.admin
@@ -667,8 +720,20 @@ class TestAIScan(Base):
         self.assertIsNone(dup["user_id"])
         self.assertEqual(sorted(c["user_id"] for c in dup["match_candidates"]), [3, 4])
         myca = schedule.match_employee("MYCA 06/10", people)
-        self.assertIsNone(myca["user_id"])
-        self.assertEqual(myca["match_candidates"][0]["user_id"], 5)
+        self.assertEqual((myca["user_id"], myca["match_method"]), (5, "exact"))
+
+        # First names and usernames match a real active account only when unique.
+        team = [{"id": 10, "name": "Michael Santos", "username": "michael123", "role": "employee", "active": 1},
+                {"id": 11, "name": "Miralyne Ladeza", "username": "miralyne06", "role": "employee", "active": 1},
+                {"id": 12, "name": "Gone", "username": "gone", "role": "employee", "active": 0}]
+        self.assertEqual(schedule.match_employee("MICHAEL", team)["user_id"], 10)
+        self.assertEqual(schedule.match_employee("miralyne06", team)["user_id"], 11)
+        self.assertEqual(schedule.match_employee("MIRALYNE 23/10", team)["user_id"], 11)
+        self.assertEqual(schedule.match_employee("GONE", team)["user_id"], None)
+        twins = team + [{"id": 13, "name": "Michael Reyes", "username": "mike", "role": "employee", "active": 1}]
+        amb = schedule.match_employee("MICHAEL", twins)
+        self.assertIsNone(amb["user_id"])
+        self.assertEqual(sorted(c["user_id"] for c in amb["match_candidates"]), [10, 13])
 
         # Unreadable time/station and missing names produce clear review flags.
         bad = {"layout": "date_columns", "dates": ["2031-08-01"], "employees": [
@@ -790,10 +855,17 @@ class TestAIScan(Base):
         self.assertEqual((rr["status"], rr["issues"]), ("VERIFIED", []))
         self.assertEqual(rr["details"][day]["station_name"], "Test Station")
 
+        self.assertTrue(d2["auto_published"])
+
         # Cancel upload removes an unpublished draft and publishes nothing.
+        set_reply(*gemini_reply({"layout": "date_columns", "year": 2031, "dates": [day], "warnings": [], "employees": [
+            {"name": "NOBODY HERE", "name_confidence": 0.95,
+             "cells": [cell(day, "07:00", "13:00", station="TS", confidence=0.95)]},
+        ]}))
         raw3 = b"\x89PNG\r\n\x1a\n" + b"schedule-to-cancel-photo" * 6
         s, d3 = admin.req("/api/upload", upload_body("cancelled.png", raw3))
         self.assertEqual(s, 200, d3)
+        self.assertFalse(d3["auto_published"])
         s, out = admin.req("/api/draft/cancel", {"id": d3["id"]})
         self.assertEqual(s, 200, out)
         self.assertEqual(admin.req("/api/draft", {"id": d3["id"]})[0], 404)

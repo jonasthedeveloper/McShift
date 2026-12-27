@@ -149,11 +149,50 @@ def _candidates(name, employees):
     return found[:4]
 
 
+def _strong_matches(name, employees):
+    """Active accounts that clearly own a printed name.
+
+    A printed name (or the name without a trailing date code such as '06/10')
+    matches an account when it equals the full name, the username, the username
+    without trailing digits, or the first name of a multi-word full name.
+    """
+    variants = {v for v in _name_key_variants(name) if v}
+    if not variants:
+        return []
+    hits = {}
+    for e in employees:
+        if not e.get("active", 1):
+            continue
+        full = norm(e.get("name"))
+        uname = norm(e.get("username"))
+        keys = set()
+        if full:
+            keys.add(full)
+            parts = full.split()
+            if len(parts) > 1:
+                keys.add(parts[0])
+        if uname:
+            keys.add(uname)
+            base = re.sub(r"\d+$", "", uname).strip()
+            if base:
+                keys.add(base)
+        if variants & keys:
+            hits[e["id"]] = e
+    return list(hits.values())
+
+
 def match_employee(name, employees):
-    """Exact unique name -> auto match. Close names -> suggestions only, never automatic."""
+    """Unique real account name/username/first name -> auto match. Close names -> suggestions only."""
     key = norm(name)
     if not key:
         return {"user_id": None, "match_method": "none", "match_candidates": []}
+    strong = _strong_matches(name, employees)
+    if len(strong) == 1:
+        return {"user_id": strong[0]["id"], "match_method": "exact", "match_candidates": []}
+    if len(strong) > 1:
+        cands = [{"user_id": e["id"], "name": e["name"], "username": e.get("username") or "",
+                  "score": 1.0} for e in strong]
+        return {"user_id": None, "match_method": "suggested", "match_candidates": cands[:4]}
     exact = [e for e in employees if norm(e.get("name")) == key]
     active_exact = [e for e in exact if e.get("active", 1)]
     if len(exact) == 1 and len(active_exact) == 1:
@@ -824,10 +863,72 @@ def _draft_meta(draft, rows):
     return meta
 
 
+def _refresh_matches(rows, employees):
+    """Match stored rows again against current accounts (accounts can register later)."""
+    changed = False
+    for r in rows:
+        if r.get("skip") or r.get("user_id") or r.get("match_confirmed"):
+            continue
+        m = match_employee(r.get("name"), employees)
+        if m["user_id"] and m["match_method"] == "exact":
+            r["user_id"] = m["user_id"]
+            r["match_method"] = "exact"
+            r["match_confirmed"] = True
+            r["name_reviewed"] = True
+            r["match_candidates"] = []
+            changed = True
+        elif m.get("match_candidates") != r.get("match_candidates"):
+            r["match_candidates"] = m["match_candidates"]
+            changed = True
+    return changed
+
+
+def auto_publish_rows(rows, employees):
+    """Return prepared rows when an AI upload can publish without review, else None.
+
+    Ready rows match one active registered employee account and every value is
+    clear (verified, no issues, valid time, in the station guide). Rows that match
+    no account at all are skipped. Close-name suggestions, duplicate accounts and
+    uncertain or flagged rows stay in review.
+    """
+    active = {e["id"] for e in employees if e.get("active", 1)}
+    prepared, seen, matched, entries = [], set(), 0, 0
+    for src in rows:
+        r = json.loads(json.dumps(src))
+        if r.get("skip") or not r.get("user_id"):
+            if r.get("match_candidates"):
+                return None
+            r["skip"] = True
+            prepared.append(r)
+            continue
+        uid = r["user_id"]
+        if uid not in active or uid in seen:
+            return None
+        seen.add(uid)
+        if r.get("status") != STATUS_VERIFIED or r.get("issues"):
+            return None
+        matched += 1
+        for text in (r.get("cells") or {}).values():
+            value = str(text or "").strip()
+            if not value:
+                continue
+            parsed = parse_cell(value)
+            if parsed is None:
+                return None
+            if not parsed[2]:
+                entries += 1
+        prepared.append(r)
+    if not matched or not entries:
+        return None
+    return prepared
+
+
 def draft_detail(c, draft, employees=None):
     rows = json.loads(draft["rows"])
     if employees is None:
         employees = employee_list(c)
+    if not draft["published"] and _refresh_matches(rows, employees):
+        c.execute("UPDATE drafts SET rows=? WHERE id=?", (json.dumps(rows), draft["id"]))
     station_map = stations.load(c)
     flag_rows(rows, employees, station_map)
     ext = os.path.splitext(draft["filename"] or "")[1].lower()
@@ -1256,12 +1357,24 @@ def route(c, method, path, query, body, user, need):
         draft = c.execute("INSERT INTO drafts(filename, rows, source, meta, document_id, uploaded_by) "
                           "VALUES(?,?,?,?,?,?)",
                           (filename, json.dumps(rows), text, json.dumps(meta), doc.lastrowid, user["id"]))
-        row = c.execute("SELECT * FROM drafts WHERE id=?", (draft.lastrowid,)).fetchone()
+        draft_row = c.execute("SELECT * FROM drafts WHERE id=?", (draft.lastrowid,)).fetchone()
         db.log(c, user["id"], "Uploaded schedule",
                f"{filename} ({len(raw)} bytes, {'AI scan' if used_ocr else 'direct read'}); "
-               f"draft #{row['id']}, {len(rows)} employee row(s)")
+               f"draft #{draft_row['id']}, {len(rows)} employee row(s)")
+        auto_pub = None
+        if used_ocr:
+            prepared = auto_publish_rows(rows, employees)
+            if prepared is not None:
+                try:
+                    auto_pub = publish(c, draft_row, prepared, user, need)
+                except Fail:
+                    auto_pub = None
+        row = c.execute("SELECT * FROM drafts WHERE id=?", (draft.lastrowid,)).fetchone()
         result = draft_detail(c, row, employees)
         result["ocr"] = used_ocr
+        result["auto_published"] = bool(auto_pub)
+        if auto_pub:
+            result["auto_result"] = auto_pub
         return result
 
     if path == "/api/publish" and method == "POST":

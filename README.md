@@ -44,10 +44,15 @@ files are stored on disk under `storage/`.
   check by magic bytes. Photos and PDFs (including multi-page and hour-timeline
   schedules) are read by the Google Gemini API into structured JSON: employee
   names, dates, military-time start/end, overnight shifts, stations, breaks,
-  OFF/RD and empty cells. Employees are matched by account: exact unique names
-  auto-match, close names only suggest (`NEEDS REVIEW`), unknown names stay
-  `UNMATCHED`, and similar names are never merged automatically. Every row shows
-  `VERIFIED`, `NEEDS REVIEW`, `UNMATCHED` or `INVALID` with confidence and issues.
+  OFF/RD and empty cells. A printed name matches a real active account by full
+  name, unique first name (or username), with trailing date codes ignored; close
+  names only suggest (`NEEDS REVIEW`), and similar names are never merged
+  automatically. After an AI upload, rows that match a registered account and
+  have clear values are published automatically to that account; names with no
+  account are skipped. Any close match, unclear value, unknown station or hour
+  mismatch keeps the whole file in review. Every row shows `VERIFIED`,
+  `NEEDS REVIEW`, `UNMATCHED` or `INVALID` with confidence and issues. Drafts are
+  matched again when opened, so an account registered later still matches.
   Each employee day can hold several separate station blocks (for example TS
   early and LOBBY late), each with its own time-in, time-out, code and guide
   name. Station codes are matched against the **People Scheduler Stations Guide
@@ -58,7 +63,8 @@ files are stored on disk under `storage/`.
   flagged, never corrected automatically. Admins can correct names, times,
   station blocks and declared hours, confirm matches, add station codes to the
   dictionary, cancel an upload or skip rows before publishing. Nothing uncertain
-  is published silently.
+  is published silently. CSV and XLSX uploads always wait for review and manual
+  publish.
 - **Duplicate protection, publishing and revisions:** exact duplicate uploads are
   detected by SHA-256 and return a 409 warning before any new draft is created.
   Publishing writes per-employee shifts with station/break data, records
@@ -491,13 +497,19 @@ python server.py
   including multi-page PDFs) and returns validated structured JSON through the
   Gemini response schema: layout, dates, names, start/end times, stations,
   breaks, OFF/RD/empty cells, confidence and unclear flags.
-- Employee names are matched to active employee accounts by ID. Exact unique
-  matches auto-match; close names are suggestions only; unknown names are never
+- Employee names are matched to active employee accounts by ID. A unique full
+  name, first name (for multi-word account names) or username matches
+  automatically; close names are suggestions only; unknown names are never
   assigned or auto-created. Similar names such as JOS, JOSH and JOSHUA stay
   separate.
+- After an AI upload, a file auto-publishes when every row either matches a real
+  active account with clear values or matches no account at all (those rows are
+  skipped). Any close-name suggestion, unclear/low-confidence value, unknown
+  station, hour mismatch or repeated account keeps the whole file as a draft.
 - The review preview shows statuses (`VERIFIED`, `NEEDS REVIEW`, `UNMATCHED`,
   `INVALID`), confidence and issues. Publish is refused server-side while an AI
-  row still has unresolved uncertainty.
+  row still has unresolved uncertainty. Opening a draft matches rows again
+  against current accounts.
 - If the key is missing or the AI service is unavailable, uploads return a clear
   error and no draft is saved; no fake results are produced.
 - Uploaded schedule contents (including names) are sent to Google's Gemini API
