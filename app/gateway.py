@@ -10,7 +10,7 @@ import time
 import urllib.parse
 from http.cookies import SimpleCookie
 
-from . import accounts, auth, dashboard, db, notices, overtime, reports, salary, schedule
+from . import accounts, auth, dashboard, db, notices, overtime, reader, reports, salary, schedule, stations
 from .http_util import Fail, Reply, need
 
 BASE = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -40,14 +40,14 @@ HEADERS = [
 FAILS = {}  # in-process login rate limiting: (ip, username) -> [timestamps]
 MAX_JSON = 8_000_000
 
-MODULES = (dashboard, accounts, schedule, overtime, salary, notices, reports)
+MODULES = (dashboard, accounts, schedule, overtime, salary, notices, reports, stations)
 
 
 def api(c, method, path, query, body, user, sess, ip, token_header, out, secure, base_url=""):
     if path == "/api/health" and method == "GET":
         return {"ok": True, "app": "SHIFTWISE", "version": VERSION,
                 "demo": db.setting(c, "demo", "0") == "1",
-                "ocr": bool(os.environ.get("ANTHROPIC_API_KEY"))}
+                "ocr": reader.key_status()["configured"]}
 
     # Public authentication routes: registration and password recovery (no session needed).
     result = auth.public(c, method, path, query, body, ip, base_url)
@@ -169,6 +169,8 @@ def handle(method, path, headers, raw, ip, secure=False):
         return 200, HEADERS + [("Content-Type", "application/json; charset=utf-8")] + out, json.dumps(result).encode()
     except Fail as e:
         result, status = {"error": e.msg}, e.code
+        if e.extra:
+            result.update(e.extra)
     except Exception as e:  # noqa: BLE001 - never leak internals to the client
         import traceback
         traceback.print_exc()

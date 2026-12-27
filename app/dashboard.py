@@ -1,9 +1,9 @@
 """Role-specific dashboard summaries."""
 from datetime import date, timedelta
-from . import db, salary
+from . import db, reader, salary
 from .notices import notify
 
-SHIFT_COLS = 'day, start, "end", off, revision, published_at'
+SHIFT_COLS = 'day, start, "end", off, station, break_minutes, break_text, revision, published_at'
 
 
 def _recent_notes(c, uid, limit=5):
@@ -100,7 +100,7 @@ def _admin(c, user):
         "pending_overtime": counts.get("pending", 0),
         "approved_overtime": counts.get("approved", 0),
         "rejected_overtime": counts.get("rejected", 0),
-        "ocr_configured": bool(__import__("os").environ.get("ANTHROPIC_API_KEY")),
+        "ocr_configured": reader.key_status()["configured"],
         "pending_drafts": pending_drafts, "recent_logs": logs,
         "unread": _unread(c, user["id"]), "notes": _recent_notes(c, user["id"]),
     }

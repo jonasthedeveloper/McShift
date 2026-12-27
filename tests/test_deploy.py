@@ -26,6 +26,27 @@ class TestEnvFile(unittest.TestCase):
         self.assertEqual(envfile.parse_env(text),
                          {"A": "1", "B": "hello world", "C": "quoted value", "D": "double"})
 
+    def test_parse_env_inline_comment_and_utf16_file(self):
+        self.assertEqual(envfile.parse_env("E=value  # note\nF='keep # this'\n"),
+                         {"E": "value", "F": "keep # this"})
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, ".env")
+        with open(path, "wb") as handle:
+            handle.write("MCSHIFT_TEST_U16=from-utf16\r\nMCSHIFT_TEST_EMPTY=from-file\r\n".encode("utf-16"))
+        saved = {k: os.environ.get(k) for k in ("MCSHIFT_TEST_U16", "MCSHIFT_TEST_EMPTY")}
+        try:
+            os.environ.pop("MCSHIFT_TEST_U16", None)
+            os.environ["MCSHIFT_TEST_EMPTY"] = ""  # empty env var must not block the file
+            self.assertTrue(envfile.load_env(path))
+            self.assertEqual(os.environ["MCSHIFT_TEST_U16"], "from-utf16")
+            self.assertEqual(os.environ["MCSHIFT_TEST_EMPTY"], "from-file")
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
     def test_load_env_does_not_override_real_env(self):
         folder = tempfile.mkdtemp()
         path = os.path.join(folder, "test.env")

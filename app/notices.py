@@ -1,7 +1,8 @@
 """Notifications, system settings and the activity log."""
 import os
 from datetime import datetime, timezone
-from . import db
+from . import db, reader
+from .http_util import Fail
 
 
 def notify(c, uid, text, kind="general"):
@@ -24,8 +25,9 @@ def _settings(c):
         "announcement": db.setting(c, "announcement", ""),
         "announcement_at": db.setting(c, "announcement_at", ""),
         "reminder_hours": db.setting(c, "reminder_hours", "24"),
-        "ocr_configured": bool(os.environ.get("ANTHROPIC_API_KEY")),
-        "ocr_model": os.environ.get("OCR_MODEL", "claude-sonnet-4-5"),
+        "ocr_configured": reader.key_status()["configured"],
+        "ocr_key_state": reader.key_status()["state"],
+        "ocr_model": os.environ.get("OCR_MODEL", "").strip() or reader.DEFAULT_MODEL,
         "demo": db.setting(c, "demo", "0") == "1",
     }
 
@@ -77,6 +79,16 @@ def route(c, method, path, query, body, user, need):
         if changes:
             db.log(c, user["id"], "Updated system settings", "; ".join(changes))
         return {"ok": True, "settings": _settings(c)}
+
+    if path == "/api/ocr/test" and method == "POST":
+        need(user["role"] == "admin", 403, "Administrators only.")
+        try:
+            result = reader.check_connection()
+        except ValueError as e:
+            db.log(c, user["id"], "AI connection check failed", str(e)[:180])
+            raise Fail(400, str(e))
+        db.log(c, user["id"], "AI connection check passed", f"model {result.get('model')}")
+        return result
 
     if path == "/api/logs" and method == "GET":
         need(user["role"] == "admin", 403, "Administrators only.")

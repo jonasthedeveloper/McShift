@@ -78,7 +78,7 @@ Uploaded or revised schedule batches awaiting review, and the record of reviewed
 |---|---|---|
 | id | INTEGER PK | |
 | filename | TEXT | original name or `Revision of ...` |
-| rows | TEXT NOT NULL | JSON list of `{name, user_id, cells: {date: text}}`; replaced with reviewed rows at publish |
+| rows | TEXT NOT NULL | JSON list of `{name, user_id, cells: {date: text}}`; AI drafts also store `printed_hours` and `details` per date (station, station_name, calculated_hours, blocks, confidence, reviewed flags); replaced with reviewed rows at publish |
 | source | TEXT | source CSV/OCR text |
 | document_id | INTEGER REFERENCES documents(id) | |
 | uploaded_by | INTEGER REFERENCES users(id) | |
@@ -96,10 +96,40 @@ One row per employee per date; primary key `(user_id, day)`.
 | start | TEXT | `HH:MM`, NULL for rest days |
 | end | TEXT | `HH:MM`, NULL when end is not listed |
 | off | INTEGER NOT NULL DEFAULT 0 | 1 = rest day |
+| station | TEXT | station code(s) for the day, joined with ` / ` when there are several blocks |
+| break_minutes | INTEGER | printed break length in minutes |
+| break_text | TEXT | printed break text |
 | revision | INTEGER NOT NULL DEFAULT 1 | incremented on each content change |
 | published_at | TEXT DEFAULT CURRENT_TIMESTAMP | |
 
 Index: `idx_shifts_day(day)` for range/report queries.
+
+### shift_blocks
+One row per station assignment of an employee on a date (multiple rows for split shifts or station changes). Written at publish; the `shifts` row stays the overall day.
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | |
+| user_id | INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE | |
+| day | TEXT NOT NULL | ISO date |
+| seq | INTEGER NOT NULL DEFAULT 0 | block order within the day |
+| start, end | TEXT | `HH:MM` time-in and time-out of this block |
+| station | TEXT | printed station code (never auto-corrected) |
+| station_name | TEXT | guide name from `stations`, or `UNKNOWN STATION` |
+| break_minutes | INTEGER | |
+| break_text | TEXT | |
+
+Index: `idx_shift_blocks_user(user_id, day)`.
+
+### stations
+Station dictionary seeded from the supplied People Scheduler Stations Guide (Combined). It can be extended by an administrator without changing OCR code.
+| Column | Type | Notes |
+|---|---|---|
+| code | TEXT PRIMARY KEY | printed station code, e.g. `GRFINI` |
+| name | TEXT | station name from the guide (may be blank, e.g. `MCBA`) |
+| area | TEXT | guide section, e.g. `Production Area / Grill Breakfast` |
+| active | INTEGER NOT NULL DEFAULT 1 | inactive rows are ignored by lookups |
+| source | TEXT | `People Scheduler Stations Guide - Combined` or `Administrator` |
+| updated | TEXT DEFAULT CURRENT_TIMESTAMP | |
 
 ### revisions
 Change history written whenever publishing changes an existing shift.

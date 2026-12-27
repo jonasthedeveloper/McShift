@@ -134,6 +134,7 @@ async function call(path, body) {
   if (!r.ok) {
     const err = new Error((data && data.error) || "Request failed.");
     err.status = r.status;
+    err.data = data || {};
     throw err;
   }
   return data;
@@ -227,7 +228,8 @@ function confirmDialog({ title = "Are you sure?", message, confirmLabel = "Confi
 const STATUS_TONE = {
   pending: "amber", approved: "green", rejected: "red", cancelled: "gray",
   active: "green", inactive: "gray", employee: "gray", manager: "amber", admin: "red",
-  published: "green", review: "amber"
+  published: "green", review: "amber",
+  "VERIFIED": "green", "NEEDS REVIEW": "amber", "UNMATCHED": "red", "INVALID": "red", skipped: "gray"
 };
 function badge(status, text) {
   const s = String(status || "");

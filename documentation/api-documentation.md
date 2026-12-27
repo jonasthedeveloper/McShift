@@ -17,7 +17,7 @@ end and tests call the same `app/gateway.py` layer used by `server.py` and `wsgi
 ## Public endpoints
 
 ### GET /api/health
-Returns `{"ok": true, "app": "SHIFTWISE", "version": "1.0.0", "demo": bool, "ocr": bool}`. `ocr` is true when `ANTHROPIC_API_KEY` is set.
+Returns `{"ok": true, "app": "SHIFTWISE", "version": "1.0.0", "demo": bool, "ocr": bool}`. `ocr` is true when `GEMINI_API_KEY` is set.
 
 ### POST /api/login
 Body: `{"username": "...", "password": "..."}`. Returns `{"ok": true, "role": "..."}` and sets the session cookie. Wrong credentials → 401; deactivated account → 403; too many failures → 429.
@@ -52,6 +52,7 @@ Role-specific summary.
 
 - **Employee:** `role`, `today`, `today_shift`, `next`, `upcoming` (next 14 days), `cutoff` (`month`, `half`, `label`), `salary` (same shape as `POST /api/salary`), `pending_requests`, `approved_requests`, `unread`, `notes` (latest 5), `announcement`. Also creates an upcoming-duty reminder when a published duty is within the configured lead time (one per shift date).
 - **Manager:** `role`, `pending_count`, `pending` (latest 20), `approved_count`, `rejected_count`, `employees`, `recent_approvals` (latest 6), `unread`, `notes`, `announcement`.
+- **POST `/api/ocr/test`** (admin only, CSRF): checks the configured key and model with the Gemini API (`GET /v1beta/models/{model}`) and returns `{"ok", "model", "models_seen", "model_listed", "message"}` or 400 with a clear error (missing key, refused key, model not available, unreachable, rate limited). The key is never returned or logged. Settings shows `ocr_key_state` so the admin page can warn about a key that does not start with `AIza` or `AQ.`.
 - **Admin:** `role`, `employees_total`, `employees_active`, `managers`, `published_schedules`, `pending_reviews`, `pending_overtime`, `approved_overtime`, `rejected_overtime`, `ocr_configured`, `pending_drafts`, `recent_logs`, `unread`, `notes`.
 
 ## Accounts
@@ -76,22 +77,34 @@ Body: `{"name"}` (2+ characters, trimmed). Returns `{"ok": true, "name": "..."}`
 ## Schedules
 
 ### GET /api/shifts
-Returns published shifts ordered by date: rows with `day`, `start`, `end`, `off`, `revision`, `published_at`.
+Returns published shifts ordered by date: rows with `day`, `start`, `end`, `off`, `station`, `break_minutes`, `break_text`, `revision`, `published_at`, plus `blocks`: the station assignments for that day in time order (`seq`, `start`, `end`, `station`, `station_name`, `break_minutes`, `break_text`). `station` joins the block codes with ` / `; one block is returned for a normal shift.
 - Employee: own shifts; a `user_id` query value is ignored.
 - Manager/admin: requires `user_id` (missing → 400, unknown → 404).
 - Optional `from` and `to` filters (`YYYY-MM-DD`).
 
 ### GET /api/drafts (admin)
-List of recent drafts: `id`, `filename`, `published`, `created`, `published_at`, `document_id`, `uploaded_by`, `published_by`, `employees`, `days`.
+List of recent drafts: `id`, `filename`, `published`, `created`, `published_at`, `document_id`, `uploaded_by`, `published_by`, `reviewed_by`, `edited_by`, `reviewed_at`, `edited_at`, `employees`, `days`.
 
 ### POST /api/draft (admin)
-Body: `{"id"}`. Returns the draft detail: `id`, `filename`, `rows` with live `issues` and `low_confidence`, `source`, `published`, `created`, `published_at`, `document_id`, `ocr`.
+Body: `{"id"}`. Returns draft detail: `id`, `filename`, `stations` (the active station dictionary `{code: name}` from the People Scheduler Stations Guide), `rows` with live `status` (`VERIFIED`, `NEEDS REVIEW`, `UNMATCHED`, `INVALID`), `issues`, `low_confidence`, `match_candidates`, `name_confidence`, `printed_hours`, and per-date `details`: `start`, `end`, `off`, `empty`, `station`, `station_name` (guide name or `UNKNOWN STATION`), `calculated_hours`, `blocks` (each with `start`, `end`, `station`, `station_name`, `raw`, `confidence`, `unclear`, `station_unclear`, `reviewed`), `break_minutes`, `break_text`, `confidence`, `unclear`, `station_unclear`, `reviewed`; plus `meta`, audit fields, `source`, `published`, `created`, `published_at`, `document_id`, `ocr`.
+
+### POST /api/draft/cancel (admin)
+Body: `{"id": draft_id}`. Deletes an unpublished draft so the upload is cancelled and nothing is published. Published drafts → 400 (use `/api/revise`). Returns `{"ok": true, "id": n}`.
+
+### GET /api/stations (admin, manager)
+Returns the station dictionary used for name lookup: `{"source": "People Scheduler Stations Guide - Combined", "stations": [{"code", "name", "area", "active", "source", "updated"}]}`. Seeded from the guide PDF on database init; the code printed on the schedule is kept exactly and a code not in the list is shown as `UNKNOWN STATION`.
+
+### POST /api/stations (admin)
+Body: `{"code": "GRINI", "name": "Grill Initiator", "area"?}`. Adds or updates one station in the dictionary without changing the OCR logic. Returns `{"ok": true, "stations": [...]}`.
+
+### POST /api/draft/save (admin)
+Body: `{"id": draft_id, "rows": [...same shape as publish rows...]}`. Validates and saves reviewed rows on an unpublished draft, records `edited_by`/`edited_at` and logs the action. Returns updated draft detail. Published or missing draft → 404.
 
 ### POST /api/upload (admin)
-Body: `{"filename": "schedule.pdf", "data": "<base64>"}`. Reads CSV/XLSX directly; PDF/PNG/JPG use Anthropic OCR (`ANTHROPIC_API_KEY`; missing key → 400 with a "not set up" message). File type is detected from bytes. Returns draft detail plus `"ocr": bool`. Errors: empty/invalid base64/too large (413)/unreadable content.
+Body: `{"filename": "schedule.pdf", "data": "<base64>"}` plus optional `"allow_duplicate": true`. Reads CSV/XLSX directly; PDF/PNG/JPG/JPEG/WebP use Gemini structured AI extraction (`GEMINI_API_KEY`, `OCR_MODEL`, optional `OCR_MAX_TOKENS` and `OCR_THINKING_LEVEL`; missing key → 400 with a "not set up" message). File type is detected from bytes. Returns draft detail plus `"ocr": bool` (true for AI scans). Errors: empty/invalid base64/too large (413), unreadable content or AI service failure (400 with a clear message; no draft is saved). If the exact file bytes were uploaded before and `allow_duplicate` is not true, returns 409 with `{"error": "...", "duplicate": {"draft_id", "filename", "published", "created"}}`.
 
 ### POST /api/publish (admin)
-Body: `{"id": draft_id, "rows": [{"user_id": n, "cells": {"YYYY-MM-DD": "09:00-17:00"}}]}`. Every row must map to a distinct employee account and every cell must be `HH:MM-HH:MM`, `HH:MM` (end not listed), or `OFF`/`RD`/rest words. Creates shifts, increments revisions, records changes, notifies affected employees, saves the reviewed rows on the draft, logs the action. Returns `{"published": n, "employees": n, "added": n, "updated": n}`. Already published → 404.
+Body: `{"id": draft_id, "rows": [{"user_id": n, "name": "...", "skip": false, "cells": {"YYYY-MM-DD": "09:00-17:00"}, "details": {"YYYY-MM-DD": {"station": "TS", "break_minutes": 30, "break_text": "30 min break", "confidence": 0.97, "unclear": false, "station_unclear": false, "reviewed": true}}}]}`. Every non-skipped row must map to a distinct active employee account; each cell must be `HH:MM-HH:MM` (overnight allowed), `HH:MM` (end not listed), or `OFF`/`RD`/rest words. For AI drafts, unresolved `NEEDS REVIEW`/`UNMATCHED`/`INVALID` rows, low-confidence or unclear cells, unclear stations, station codes not in the guide (unless the row/block is confirmed reviewed), a declared `printed_hours` value that differs from the calculated block hours by more than 30 minutes (unless the row is confirmed reviewed), missing end times and invalid breaks are rejected server-side; skipped rows and confirmed empty recognized cells are not published. Creates shifts with station/break fields and one `shift_blocks` row per station block (each with its own time-in, time-out, code and guide name), increments revisions, records changes (including old/new station and break), notifies affected employees, saves reviewed rows and audit fields, logs the action. Returns `{"published": n, "employees": n, "added": n, "updated": n}`. Already published → 404.
 
 ### POST /api/revise (admin)
 Body: `{"id": draft_id}`. Copies the draft's stored (reviewed) rows into a new unpublished draft named `Revision of ...`. Returns draft detail.
@@ -100,7 +113,7 @@ Body: `{"id": draft_id}`. Copies the draft's stored (reviewed) rows into a new u
 Publication history: `id`, `draft_id`, `filename`, `employees`, `entries`, `updates`, `created`, `published_by_name`.
 
 ### GET /api/revisions (admin)
-Shift change history: `id`, `day`, old/new values, `changed_at`, `employee_name`, `changed_by_name`.
+Shift change history: `id`, `day`, `old_start`, `old_end`, `old_off`, `new_start`, `new_end`, `new_off`, `old_station`, `new_station`, `old_break`, `new_break`, `changed_at`, `employee_name`, `changed_by_name`.
 
 ### GET /api/document?draft_id=n (admin)
 Returns the stored original upload inline (`Content-Disposition: inline; filename="..."`) with its stored content type.
@@ -161,7 +174,7 @@ Returns the caller's notes newest first: `id`, `text`, `type`, `read`, `created`
 Body `{}` marks all of the caller's notes read; `{"id": n}` marks one owned note read. Returns `{"ok": true, "unread": n}`.
 
 ### GET /api/settings
-Any signed-in role. Returns `org_name`, `announcement`, `announcement_at`, `reminder_hours`, `ocr_configured`, `ocr_model`, `demo`.
+Any signed-in role. Returns `org_name`, `announcement`, `announcement_at`, `reminder_hours`, `ocr_configured`, `ocr_key_state` (`missing`, `configured` or `unusual`; the Gemini key usually starts with `AIza` or `AQ.`), `ocr_model` (default `gemini-3.5-flash-lite`), `demo`.
 
 ### POST /api/settings (admin)
 Body: `{"org_name"?, "reminder_hours"?, "announcement"?}`. Reminder lead time 1–168 hours. A changed non-empty announcement sets `announcement_at`, notifies every active employee and manager with type `announcement`, and logs the action; clearing it empties `announcement_at`. Returns `{"ok": true, "settings": {...}}`.

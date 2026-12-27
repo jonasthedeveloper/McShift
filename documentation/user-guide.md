@@ -132,18 +132,21 @@ Warns when OCR for photos/PDFs is not configured, shows account and schedule cou
 reviews, pending overtime, a list of unpublished drafts with **Review**, and recent activity.
 
 ### Schedule Upload
-1. Open **Schedule Upload** and choose a schedule file (CSV, XLSX, PDF, PNG or JPG, up to 5 MB), or drop it on the drop zone.
-2. CSV and XLSX are read directly. PDF/PNG/JPG are read through OCR and require `ANTHROPIC_API_KEY` on the server; without it you get a clear error and no draft.
-3. After reading, the app opens **OCR Review** for the new draft. The original file is stored and can be opened from the review page.
+1. **Step 1 – Upload schedule:** Open **Schedule Upload** and choose one complete schedule file (CSV, XLSX, PDF, PNG, JPG or JPEG, up to 5 MB), or drop it on the drop zone. If the exact file was uploaded before, a warning shows the existing draft; choose to open it or upload again as a new revision draft.
+2. **Step 2 – AI scanning:** CSV and XLSX are read directly. PDF/PNG/JPG/JPEG/WebP are analyzed by the Google Gemini API (requires `GEMINI_API_KEY` on the server) with a scanning progress indicator. Without a key or when the service is unavailable, you get a clear error and no draft is saved.
+3. **Step 3 – Employee matching:** Exact unique names match automatically to the employee account. Close names show a suggestion only and are marked **NEEDS REVIEW**. Unknown names are **UNMATCHED** and never create accounts or borrow another account. Similar names (for example JOS, JOSH, JOSHUA) are not merged automatically.
+4. **Step 4 – Review & correction:** The review page shows the original file link, AI notes, status cards, totals (detected, validated, needing review, skipped) and one row per employee with name, status, match, declared hours, date cells with each station block, station guide name, break minutes, calculated working hours and confidence. Station codes are matched against the People Scheduler Stations Guide stored in the database: a code found in the guide shows its station name, a printed code that is not in the guide is kept as printed and shown as **UNKNOWN STATION** (for example GRINI is never treated as GRINIV or GRFINI). Click a suggested candidate, pick an account, correct the name/times/station/break, confirm unclear entries or tick **Skip row** for non-employee rows. **Save review progress** stores edits with your name and time.
+5. **Step 5 – Publish:** **Publish Schedule** asks for confirmation, then writes shifts with station/break details and every station block to the matched employee accounts, shows them on each employee's dashboard, notifies employees and records who uploaded, reviewed, edited and published. **Cancel upload** deletes an unpublished draft without saving anything.
 
 ### OCR Review
-The review page shows the source ("READ DIRECTLY" or "OCR") and a counter of entries to check.
+The review page shows the source ("AI SCAN" or direct read), status summary (`VERIFIED`, `NEEDS REVIEW`, `UNMATCHED`, `INVALID`, skipped) and issues to check.
 The table has one row per employee found in the file:
 
-- **Name in file** and an **Employee account** selector to match or correct the account. Unmatched or duplicate rows are marked.
-- One editable cell per date. Accepted values: `HH:MM-HH:MM` (24-hour), `HH:MM` when the end time is not printed, or `OFF`/`RD`/rest words. Blank cells, `?` marks and invalid text such as `8am` are highlighted live with the exact issue.
-- **Publish schedule** refuses to publish until every row is matched to a unique account and every cell is valid. After confirmation, shifts are written, employees are notified, the publication is logged, and a revision number is tracked for changed entries.
-- **Create revision** copies this draft into a new draft ("Revision of ...") using the reviewed rows, so you can adjust entries and publish again. Changed entries increment their revision and notify employees.
+- **Name in document** (editable) and an **Employee account** selector to match or correct the account, with candidate buttons for close matches. Unmatched or duplicate rows are marked.
+- Each date cell shows one row per station block: **time in**, **time out**, **station code**, the guide **station name** (or **UNKNOWN STATION**) and calculated hours. Separate blocks (for example TS early and LOBBY late) stay separate with their own times and stations, and the overall day uses the earliest start, latest end and joined codes (`TS / LOBBY`). Use **+ Station block** / **×** to add or remove a block, and edit the row's **Declared hrs** value to compare it with the calculated block hours.
+- Blank cells, `?` marks, low confidence, unclear values/stations, invalid text, station codes outside the guide and declared vs calculated hour differences are highlighted live. A difference such as declared 6.0 vs calculated 5.0 (CHARLES: 18:00-23:00 GRINI) is kept as printed and flagged **NEEDS REVIEW**; it is never changed automatically.
+- **Publish Schedule** refuses to publish while AI rows still need attention (unmatched account, unconfirmed close name, unclear/low-confidence cell, station code not in the guide, declared hours that do not match calculated hours, missing end time or invalid break). Confirming a row (or correcting the cell) accepts the reviewed values. After confirmation and publishing, shifts and station blocks are written, employees are notified and the publication is logged.
+- **Create revision** copies this draft into a new draft ("Revision of ...") using the reviewed rows, so you can adjust entries and publish again. Changed entries increment their revision, record old/new station and break, and notify affected employees.
 
 ### Schedule Management
 Three tabs:
@@ -194,7 +197,7 @@ overtime requests and decisions, settings changes and announcements.
 - **Organization name** shown in reports and `/api/me`.
 - **Reminder lead time** (1–168 hours) for upcoming-duty notifications.
 - **Announcement** shown on dashboards and sent as a notification to active employees and managers; saving an unchanged announcement does not resend it; clearing it removes the dashboard banner.
-- **OCR status** and model name.
+- **OCR status** (Google Gemini), model name and **Test AI connection**.
 - **Change your password** and time format.
 
 ## Demo accounts (development only)

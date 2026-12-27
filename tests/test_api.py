@@ -66,6 +66,6 @@ class Reader(unittest.TestCase):
         with zipfile.ZipFile(buf, "w") as z:
             z.writestr("xl/worksheets/sheet1.xml", sheet)
         self.assertEqual(reader.read(buf.getvalue())[0].split(), ["Name,2026-12-21", "Ana", "Demo,09:00"])
-        os.environ.pop("ANTHROPIC_API_KEY", None)
+        os.environ.pop("GEMINI_API_KEY", None)
         with self.assertRaisesRegex(ValueError, "not set up"):
             reader.read(b"%PDF-1.7")

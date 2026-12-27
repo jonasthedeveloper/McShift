@@ -14,7 +14,7 @@ SHIFTWISE-FINAL/
 │   ├── mailer.py                 SMTP reset email builder and sender (env: SMTP_*, APP_BASE_URL)
 │   ├── notices.py                Notifications, system settings, announcements, activity log
 │   ├── overtime.py               Overtime requests, cancellation, signed approval/rejection, approval records
-│   ├── reader.py                 File-type sniffing, XLSX reader, Anthropic OCR call, optional Pillow shrink
+│   ├── reader.py                 File-type sniffing, XLSX reader, Gemini structured AI scan, optional Pillow preprocess
 │   ├── reports.py                Report data and CSV / XLSX / PDF writers
 │   ├── salary.py                 Cutoffs, rate history, salary estimates, admin monitor
 │   └── schedule.py               CSV parsing/validation, drafts, publish, revise, documents

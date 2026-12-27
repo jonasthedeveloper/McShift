@@ -4,7 +4,7 @@
 
 - Python 3.9 or newer (Python 3.12 / 3.13 recommended). The standard library is enough.
 - A writable folder for the SQLite database (default `data/`) and file storage (default `storage/`).
-- Optional: `ANTHROPIC_API_KEY` for PDF/JPG/PNG OCR; Pillow (`pip install pillow`) to shrink large photos before upload.
+- Optional: free `GEMINI_API_KEY` (Google AI Studio) for PDF/JPG/PNG/WebP OCR; Pillow (`pip install pillow`) to shrink large photos before upload.
 - No Node, npm, web server package or build step is needed.
 
 ## 1. Get the files
@@ -90,21 +90,26 @@ Back up `data/shiftwise.db` before upgrading as a precaution. Then give existing
 address in **Employee Management → Edit → Email address** if they should use **Forgot password?**.
 Self-registered accounts already have one.
 
-## 4. Enable photo and PDF OCR
+## 4. Enable photo and PDF AI scanning
 
-CSV and XLSX uploads work without any extra service. For PDF, PNG and JPG schedules:
+CSV and XLSX uploads work without any extra service. For PDF, PNG, JPG, JPEG and
+WebP schedules, create a free Gemini API key in Google AI Studio
+(https://aistudio.google.com/apikey) and set it on the server (never in frontend code):
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...
-export OCR_MODEL=claude-sonnet-4-5    # optional
+export GEMINI_API_KEY=AIza...
+export OCR_MODEL=gemini-3.5-flash-lite   # optional, this is the default
+# export OCR_MAX_TOKENS=32000            # optional
+# export OCR_THINKING_LEVEL=minimal      # optional
 python3 server.py
 ```
 
 Notes:
 
-- Uploaded schedule contents, including employee names, are sent to Anthropic and billed to your key.
+- Uploaded schedule contents, including employee names, are sent to Google's Gemini API and count against your Gemini API plan. The free tier has per-minute and per-day request limits.
 - Without a key, PDF/image uploads fail with a clear "Photo and PDF reading is not set up" error. No fake data is generated.
-- The app reads environment variables from the process; it does not parse `.env` files. See `.env.example` for the full list.
+- The app reads environment variables from the process and also loads `.env` from the project folder automatically when it exists (real environment variables win). See `.env.example` for the full list.
+- Use **Test AI connection** on the admin upload or settings page to check that Gemini accepts the key and that the model is available.
 - Pillow is optional. If installed, images larger than 3.5 MB are shrunk to fit before sending.
 
 ## 5. Enable password reset email (SMTP)
@@ -152,8 +157,9 @@ python3 server.py
    os.environ.setdefault("SHIFTWISE_ADMIN_PASSWORD", "use-a-long-unique-password")
 
    # Optional OCR:
-   # os.environ.setdefault("ANTHROPIC_API_KEY", "sk-ant-...")
-   # os.environ.setdefault("OCR_MODEL", "claude-sonnet-4-5")
+   # os.environ.setdefault("GEMINI_API_KEY", "AIza...")
+   # os.environ.setdefault("OCR_MODEL", "gemini-3.5-flash-lite")
+   # os.environ.setdefault("OCR_MAX_TOKENS", "32000")
 
    # Password reset email (needed for Forgot password in production):
    # os.environ.setdefault("SMTP_HOST", "smtp.example.com")
@@ -207,7 +213,7 @@ folders and do not touch `data/shiftwise.db`. See `documentation/testing-documen
 |---|---|
 | `python` opens the Microsoft Store or does nothing | Use `py` on Windows or set `PYTHON=/full/path/to/python` for `tests/run.sh`. |
 | Port 8000 is busy | Use `python server.py --port 8080` or set `PORT`. |
-| "Photo and PDF reading is not set up" | Set `ANTHROPIC_API_KEY` in the process environment and restart. CSV/XLSX still work without it. |
+| "Photo and PDF reading is not set up" | Set `GEMINI_API_KEY` in `.env` or the process environment and restart. CSV/XLSX still work without it. |
 | "No accounts yet" on a fresh database | Set `SHIFTWISE_ADMIN_USER` and `SHIFTWISE_ADMIN_PASSWORD` (10+ characters), then restart. |
 | Database or storage not writable | Check folder permissions for `data/` and `storage/`, or set `SHIFTWISE_DB` and `SHIFTWISE_STORAGE` to writable paths. |
 | Login says "Too many attempts" | Wait 5 minutes after five failed attempts for that username from the same address. |
@@ -216,5 +222,5 @@ folders and do not touch `data/shiftwise.db`. See `documentation/testing-documen
 | Reset link says invalid or expired | Links expire after 30 minutes and work once. Request a new link from **Forgot password?**. |
 | Existing user cannot use Forgot password | Their account has no email yet. An administrator can add it in **Employee Management → Edit**. |
 | Reset email link points to localhost | Set `APP_BASE_URL` to the public URL (for example `https://USERNAME.pythonanywhere.com`). |
-| Admin sees an OCR warning | Expected when `ANTHROPIC_API_KEY` is not set; CSV and XLSX uploads still work. |
+| Admin sees an OCR warning | Expected when `GEMINI_API_KEY` is not set; CSV and XLSX uploads still work. |
 | PythonAnywhere shows an import error | Check the WSGI file path and that `wsgi_app.py` sits in that folder; check the error log in the **Web** tab. |

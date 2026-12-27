@@ -311,7 +311,7 @@ class TestAccountsAndSettings(Base):
             self.assertEqual(admin.req("/api/settings", {"reminder_hours": hours})[0], 400, hours)
 
         try:
-            os.environ.pop("ANTHROPIC_API_KEY", None)
+            os.environ.pop("GEMINI_API_KEY", None)
             self.assertFalse(admin.req("/api/settings")[1]["ocr_configured"])
             s, out = admin.req("/api/settings", {"org_name": "SHIFTWISE Test Kitchen", "reminder_hours": 48,
                                                   "announcement": "Team meeting at 3 PM"})
@@ -547,7 +547,7 @@ class TestScheduleWorkflow(Base):
 
     def test_upload_validation(self):
         admin = Client("admin")
-        saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)
+        saved_key = os.environ.pop("GEMINI_API_KEY", None)
         try:
             self.assertEqual(admin.req("/api/upload", {"filename": "x.csv", "data": ""})[0], 400)
             self.assertEqual(admin.req("/api/upload", {"filename": "x.csv", "data": "!!!"})[0], 400)
@@ -568,7 +568,7 @@ class TestScheduleWorkflow(Base):
                 self.assertIn(message, err["error"], name)
         finally:
             if saved_key is not None:
-                os.environ["ANTHROPIC_API_KEY"] = saved_key
+                os.environ["GEMINI_API_KEY"] = saved_key
 
         # A real XLSX file is read without OCR.
         cell = lambda ref, val: f'<c r="{ref}" t="inlineStr"><is><t>{val}</t></is></c>'

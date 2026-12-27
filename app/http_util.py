@@ -4,9 +4,10 @@
 class Fail(Exception):
     """An expected API error with an HTTP status code and a safe message."""
 
-    def __init__(self, code, msg):
+    def __init__(self, code, msg, extra=None):
         super().__init__(msg)
         self.code, self.msg = code, msg
+        self.extra = extra or {}
 
 
 def need(cond, code, msg):

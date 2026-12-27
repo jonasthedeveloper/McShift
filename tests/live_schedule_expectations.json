@@ -1,0 +1,105 @@
+[
+  {
+    "file": "b4bbf7bda7574be91026fe6a0abef070db08793de0942b70147092b9662e60d5.jpg",
+    "label": "Daily Crew Schedule, December 22, 2026 (Charles acceptance sample)",
+    "layout": "hour_timeline",
+    "dates": ["2026-12-22"],
+    "min_employees": 40,
+    "must_include_names": [
+      "ANTHONY", "APRIL", "TJ", "JOYCE", "ELIAS", "ERVIN", "JOANE", "KEVIN", "MARC", "HUMPREY",
+      "WEN", "ANNIE", "AUDREY 23/10", "CARS", "YEL", "GEORGE", "RAI 26/11", "BRIAN", "ANSELM",
+      "QUINN", "TROY", "CHORAL", "CHRISTER", "MICO", "SHENA", "AARON", "LARRY", "ROSE 06/10",
+      "AXZEL", "TINA", "JD", "JAMIL", "MELANIE", "GAB", "SHID 26/11", "ELIZA 23/10", "HADJI 27/09",
+      "HYDEN 27/09", "AL", "CHARLES"
+    ],
+    "must_not_include_names": [
+      "Des", "Employee Name", "Hrs", "FR-CREW", "FR-GEL", "FR-MAINT", "FR-CREWT",
+      "Variance (Act - Proj GC)", "Variance (Act - Proj Sales)", "Variance (Act - Sch Var Hrs)",
+      "Variance (Act - Sch Total Hrs)"
+    ],
+    "checks": [
+      {"name": "CHARLES", "date": "2026-12-22", "start": "18:00", "end": "23:00", "station": "GRINI",
+       "station_name": "UNKNOWN STATION", "printed_hours": 6.0, "calculated_hours": 5.0,
+       "blocks": [{"start": "18:00", "end": "23:00", "station": "GRINI"}],
+       "issues_include": ["GRINI is not in the station guide (UNKNOWN STATION)",
+                          "Declared hours (6) do not match calculated hours (5.0)"]}
+    ]
+  },
+  {
+    "file": "c9b4d53dc45d3288b5b28da3a5b4e588ccbd8f8e60e52d0917e860c7a7c06592.webp",
+    "label": "Clear photo of December 14, 2024 schedule",
+    "layout": "hour_timeline",
+    "dates": ["2024-12-14"],
+    "min_employees": 55,
+    "must_include_names": [
+      "JOSH", "JOYCE", "TROY", "TJ", "CARS", "MARC", "MYCA 06/10", "SHENA", "CHRISTER", "YEL",
+      "MARCUS", "RJ 23/10", "WEDNESDAY", "MJ", "ANNIE", "CHORAL", "HUMPREY", "LARRY", "LORI", "ANSELM",
+      "BRIAN", "KRISTEL", "AXZEL", "AL", "ELIZA 23/10", "HADJI 27/09", "AARON", "MELANIE", "CANDICE 23/10", "RICA",
+      "HYDEN 27/09", "CHARLES", "JONAS", "JUS", "TINA", "JORYCHO", "PAUL", "JAMIL", "GAB", "KIM 26/11",
+      "DRUE", "TIN 26/11", "MARIE", "GELYN", "ERVIN", "ELLAINE", "GABRIEL", "JADE", "ROSE 06/10", "SUZIE 26/11",
+      "CATHY", "EJ", "JOANE", "KEVIN", "ELIAS"
+    ],
+    "must_not_include_names": [
+      "Des", "Employee Name", "Hrs", "FR-CREW", "FRI-CREW", "FR-GEL", "FRI-GEL", "FR-MAINT", "FRI-MAINT"
+    ],
+    "must_include_stations": [
+      "MDC", "FCOT", "GR", "GRINI", "FCR", "GREG", "BC", "TS", "GEL", "MDA",
+      "GRPREP", "TK", "MAINT", "DEL", "FF", "GRFCX", "GRFP", "GRAS", "FCP", "LOBBY"
+    ],
+    "checks": [
+      {"name": "JOSH", "date": "2024-12-14", "start": "00:00", "end": "06:00", "station": "MDC"},
+      {"name": "JOYCE", "date": "2024-12-14", "start": "00:00", "end": "06:00", "station": "FCOT"},
+      {"name": "TROY", "date": "2024-12-14", "start": "00:00", "end": "06:00", "station": "GR"},
+      {"name": "TJ", "date": "2024-12-14", "station": "GRINI / GR"},
+      {"name": "CARS", "date": "2024-12-14", "start": "06:00", "end": "12:00", "station": "FCR"}
+    ]
+  },
+  {
+    "file": "de890010a38ba4a5648340d4d03b4b0e2ef3e2501d9ab77fbc22b5a9f72cc47f.webp",
+    "label": "Phone screenshot of the December 14, 2024 schedule (has browser bars and annotations)",
+    "layout": "hour_timeline",
+    "dates": ["2024-12-14"],
+    "min_employees": 40,
+    "must_include_names": [
+      "JOSH", "JOYCE", "TROY", "TJ", "CARS", "MARC", "MYCA 06/10", "SHENA", "CHRISTER", "YEL",
+      "MARCUS", "RJ 23/10", "WEDNESDAY", "MJ", "ANNIE", "CHORAL", "HUMPREY", "LARRY", "LORI", "ANSELM",
+      "BRIAN", "KRISTEL", "ELIAS"
+    ],
+    "must_not_include_names": [
+      "Des", "Employee Name", "Hrs", "FR-CREW", "FRI-CREW", "FR-GEL", "FRI-GEL", "FR-MAINT", "FRI-MAINT"
+    ],
+    "checks": [
+      {"name": "JOSH", "date": "2024-12-14", "start": "00:00", "end": "06:00", "station": "MDC"},
+      {"name": "JOYCE", "date": "2024-12-14", "start": "00:00", "end": "06:00", "station": "FCOT"}
+    ]
+  },
+  {
+    "file": "97731199dbbac560ab9270dc8e41489bf574b16e78c285e2f627e8b37afb2d0b.webp",
+    "label": "Photo of December 15, 2026 schedule (variance table on top, split shifts, handwritten date)",
+    "layout": "hour_timeline",
+    "dates": ["2026-12-15"],
+    "min_employees": 54,
+    "must_include_names": [
+      "YASMEEN", "JOANE", "KEVIN", "APRIL", "JOSH", "TJ", "ANTHONY", "GABRIEL", "MARC", "STEVEN",
+      "JORYCHO", "QUINN", "SHENA", "CARS", "CHARIZ 23/10", "CHORAL", "YZA", "GEORGE", "JD", "LARRY",
+      "MICO", "HUMPREY", "ANSELM", "ANNIE", "CANDICE 23/10", "DUSTINE 23/10", "JOYCE", "CHRISTER", "GAB", "RICA",
+      "MELANIE", "NICOLE 26/11", "JOY", "RAI 26/11", "MATTHEW", "RALF 26/11", "WEN", "ANNE", "ALLYZA", "AXZEL",
+      "KHENETH 23/10", "AARON", "EJ", "MYCA 06/10", "LJ", "ELIZA 23/10", "MARIE", "GELYN", "ELLAINE", "ROSE 06/10",
+      "SUZIE 26/11", "JONAS", "JUS", "RUFFA"
+    ],
+    "must_not_include_names": [
+      "Des", "Employee Name", "Hrs", "FR-CREW", "FRI-CREW", "FR-GEL", "FRI-GEL", "FR-MAINT", "FRI-MAINT",
+      "Variance (Act - Proj GC)", "Variance (Act - Proj Sales)", "Variance (Act - Sch Var Hrs)",
+      "Variance (Act - Sch Total Hrs)", "WIP"
+    ],
+    "must_include_stations": [
+      "MDC", "MDD", "FCOT", "GR", "GRINI", "FCR", "GRFCX", "BC", "TS", "GEL",
+      "MDA", "GRAS", "GRPREP", "MAINT", "TK", "FF", "FCP", "LOBBY"
+    ],
+    "checks": [
+      {"name": "YASMEEN", "date": "2026-12-15", "start": "00:00", "end": "01:00"},
+      {"name": "JOANE", "date": "2026-12-15", "start": "00:00", "end": "02:00", "station": "MDA"},
+      {"name": "KEVIN", "date": "2026-12-15", "start": "00:00", "end": "02:00", "station": "GR"}
+    ]
+  }
+]

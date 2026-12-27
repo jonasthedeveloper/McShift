@@ -12,6 +12,24 @@ function initialsOf(name) {
   return String(name || "?").trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?";
 }
 
+/* Station and break labels from a published shift (never invented when absent). */
+function breakNote(s) {
+  if (!s) return "";
+  if (s.break_minutes !== null && s.break_minutes !== undefined && Number(s.break_minutes) > 0) return `Break ${s.break_minutes} min`;
+  if (s.break_text) return `Break ${s.break_text}`;
+  return "";
+}
+function stationBreakNote(s) {
+  if (!s) return "";
+  return [s.station ? `Station ${s.station}` : "", breakNote(s)].filter(Boolean).join(" · ");
+}
+/* One line per station assignment when a day has more than one block. */
+function blockLines(s) {
+  const blocks = Array.isArray(s && s.blocks) ? s.blocks : [];
+  if (blocks.length < 2) return [];
+  return blocks.map(b => `${fmtTime(b.start)}–${b.end ? fmtTime(b.end) : "?"} ${b.station || ""}${b.station_name ? " · " + b.station_name : ""}`.trim());
+}
+
 /* ---------- Dashboard ---------- */
 function empDashboard() {
   page("Employee Dashboard", "", async host => {
@@ -29,7 +47,9 @@ function empDashboard() {
       today = `<div class="hero-shift">
         <div><span class="hero-label">Today's shift</span>
           <div class="hero-time">${shiftRange(t)}</div>
-          <div class="hero-meta">${t.end ? hoursText(spanMin(t.start, t.end)) + " scheduled hours" : "End time not listed"}${t.revision > 1 ? " · Revised" : ""}</div>
+          ${t.station ? `<div class="hero-meta"><b>Station: ${esc(t.station)}</b></div>` : ""}
+          ${blockLines(t).map(l => `<div class="hero-meta">${esc(l)}</div>`).join("")}
+          <div class="hero-meta">${t.end ? hoursText(spanMin(t.start, t.end)) + " scheduled hours" : "End time not listed"}${breakNote(t) ? " · " + esc(breakNote(t)) : ""}${t.revision > 1 ? " · Revised" : ""}</div>
         </div>
         <a class="btn light" href="#schedule">View schedule</a>
       </div>`;
@@ -39,7 +59,7 @@ function empDashboard() {
       const rest = !!s.off;
       return `<div class="list-item">
         <div class="list-icon ${rest ? "gray" : "blue"}">${ic(rest ? "coffee" : "clock")}</div>
-        <div class="list-body"><b>${daysLabel(s.day)}</b><p>${rest ? "Rest day" : shiftRange(s)}${s.revision > 1 ? " · Revised" : ""}</p></div>
+        <div class="list-body"><b>${daysLabel(s.day)}</b><p>${rest ? "Rest day" : shiftRange(s)}${s.station ? " · " + esc(s.station) : ""}${s.revision > 1 ? " · Revised" : ""}</p></div>
         ${s.day === d.today ? badge("blue", "Today") : ""}
       </div>`;
     }).join("");
@@ -82,6 +102,9 @@ function empDashboard() {
                 ${infoRow("Date", fmtDate(nxt.day, { weekday: "long", month: "short", day: "numeric" }))}
                 ${infoRow("Time in", fmtTime(nxt.start))}
                 ${infoRow("Time out", nxt.end ? fmtTime(nxt.end) : "Not listed")}
+                ${nxt.station ? infoRow("Station", esc(nxt.station)) : ""}
+                ${blockLines(nxt).map(l => infoRow("Assignment", esc(l))).join("")}
+                ${breakNote(nxt) ? infoRow("Break", esc(breakNote(nxt))) : ""}
                 ${infoRow("Status", nextWhen)}
               </div>` : `<p class="muted small">No upcoming shift is published.</p>`}
             </div>
@@ -120,11 +143,15 @@ function renderScheduler(host, shifts, st) {
           <span class="eyebrow">${st.selected === today ? "Today's shift" : "Scheduled shift"}</span>
           <div class="day-big-time">${fmtTime(s.start)} – ${s.end ? fmtTime(s.end) : "(end not listed)"}</div>
           <div class="req-meta">
+            <span>Date ${fmtDate(s.day, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</span>
             <span>Time in ${fmtTime(s.start)}</span>
             <span>Time out ${s.end ? fmtTime(s.end) : "not listed"}</span>
             <span>${s.end ? hoursText(spanMin(s.start, s.end)) + " scheduled hours" : "Duration not counted"}</span>
+            ${s.station ? `<span>Station <b>${esc(s.station)}</b></span>` : ""}
+            ${breakNote(s) ? `<span>${esc(breakNote(s))}</span>` : ""}
             ${s.revision > 1 ? `<span>${badge("amber", "Revised")}</span>` : ""}
           </div>
+          ${blockLines(s).length ? `<div class="req-meta block-lines">${blockLines(s).map(l => `<span><b>${esc(l)}</b></span>`).join("")}</div>` : ""}
         </div>
       </div>`;
     }
@@ -144,7 +171,7 @@ function renderScheduler(host, shifts, st) {
       cells.push(`<button type="button" class="day-card ${day === today ? "today" : ""} ${day === st.selected ? "selected" : ""}" data-day="${day}" aria-label="Open ${day}">
         <div class="day-card-head"><b>${fmtDate(day, { weekday: "short" })}</b><span>${fmtDate(day, { month: "short", day: "numeric" })}</span></div>
         ${pill}
-        <div class="hrs">${s && !s.off ? (s.end ? hoursText(spanMin(s.start, s.end)) + " h" : "End not listed") : ""}${s && s.revision > 1 ? " · Revised" : ""}</div>
+        <div class="hrs">${s && !s.off ? (s.end ? hoursText(spanMin(s.start, s.end)) + " h" : "End not listed") + (stationBreakNote(s) ? " · " + esc(stationBreakNote(s)) : "") : ""}${s && s.revision > 1 ? " · Revised" : ""}</div>
       </button>`);
     }
     body = `<div class="week-grid">${cells.join("")}</div>

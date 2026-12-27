@@ -38,7 +38,7 @@ Public auth module (called by gateway before the session gate)
 Support modules
    |- db.py          SQLite connection, schema, migrations, defaults, demo data, first admin
    |- mailer.py      SMTP reset email builder and sender (SMTP_* env, standard library smtplib)
-   |- reader.py      file-type sniffing, XLSX reader, Anthropic OCR call
+   |- reader.py      file-type sniffing, XLSX reader, Gemini OCR call
    `- http_util.py   Fail/need error helpers and binary Reply
    v
 SQLite: data/shiftwise.db          Files: storage/documents, storage/signatures
@@ -85,7 +85,7 @@ unchanged.
 
 1. `POST /api/upload` receives filename plus base64 content (max 5 MB).
 2. `reader.read(raw, filename)` detects the type from magic bytes:
-   - `%PDF-`, PNG and JPEG start bytes go to Anthropic OCR (`ANTHROPIC_API_KEY`, `OCR_MODEL`); missing key gives a clear error, never a fake result. Pillow is optional to shrink large images.
+   - `%PDF-`, PNG, JPG, JPEG and WebP start bytes go to Gemini structured AI extraction (`GEMINI_API_KEY`, `OCR_MODEL`, optional `OCR_MAX_TOKENS` and `OCR_THINKING_LEVEL`) using a response schema (`responseMimeType: application/json`) that returns layout, dates, names, times, stations, breaks and OFF/RD/empty cells. Missing key or service failure gives a clear error and no draft, never a fake result. Pillow is optional for EXIF rotation, upscaling small images and contrast/sharpness preprocessing.
    - `PK` is treated as XLSX (first worksheet, shared strings, inline strings, serial dates and time fractions).
    - Other content must be UTF-8 CSV/text without NUL bytes.
 3. `schedule.parse_csv` builds rows: list of `{name, user_id, cells}`. Employee names are matched case-insensitively and whitespace-normalized; ambiguous or missing matches stay unmatched. `flag_rows` adds issues: missing name, repeated name, no matching account, account matched twice, blank cell, `?` unclear cell, invalid cell format.

@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS documents(
   stored_name TEXT NOT NULL,
   mime TEXT,
   size INTEGER,
+  sha256 TEXT,
+  ocr_meta TEXT,
   uploaded_by INTEGER REFERENCES users(id),
   created TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -51,8 +53,13 @@ CREATE TABLE IF NOT EXISTS drafts(
   filename TEXT,
   rows TEXT NOT NULL,
   source TEXT,
+  meta TEXT,
   document_id INTEGER REFERENCES documents(id),
   uploaded_by INTEGER REFERENCES users(id),
+  reviewed_by INTEGER REFERENCES users(id),
+  reviewed_at TEXT,
+  edited_by INTEGER REFERENCES users(id),
+  edited_at TEXT,
   published INTEGER NOT NULL DEFAULT 0,
   created TEXT DEFAULT CURRENT_TIMESTAMP,
   published_at TEXT,
@@ -64,6 +71,9 @@ CREATE TABLE IF NOT EXISTS shifts(
   start TEXT,
   "end" TEXT,
   off INTEGER NOT NULL DEFAULT 0,
+  station TEXT,
+  break_minutes INTEGER,
+  break_text TEXT,
   revision INTEGER NOT NULL DEFAULT 1,
   published_at TEXT DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY(user_id, day)
@@ -74,6 +84,8 @@ CREATE TABLE IF NOT EXISTS revisions(
   day TEXT,
   old_start TEXT, old_end TEXT, old_off INTEGER,
   new_start TEXT, new_end TEXT, new_off INTEGER,
+  old_station TEXT, new_station TEXT,
+  old_break INTEGER, new_break INTEGER,
   changed_by INTEGER REFERENCES users(id),
   changed_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -125,6 +137,28 @@ CREATE TABLE IF NOT EXISTS rates(
   set_by INTEGER REFERENCES users(id),
   created TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS stations(
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  area TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  source TEXT,
+  updated TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS shift_blocks(
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  seq INTEGER NOT NULL DEFAULT 0,
+  start TEXT,
+  "end" TEXT,
+  station TEXT,
+  station_name TEXT,
+  break_minutes INTEGER,
+  break_text TEXT,
+  created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_blocks_user_day ON shift_blocks(user_id, day);
 CREATE TABLE IF NOT EXISTS notes(
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -150,8 +184,14 @@ CREATE INDEX IF NOT EXISTS idx_overtime_status ON overtime(status);
 # Columns added after stage 3. Existing databases get them through ALTER TABLE.
 MIGRATIONS = {
     "users": [("active", "INTEGER NOT NULL DEFAULT 1"), ("created", "TEXT"), ("email", "TEXT COLLATE NOCASE")],
+    "documents": [("sha256", "TEXT"), ("ocr_meta", "TEXT")],
     "drafts": [("source", "TEXT"), ("document_id", "INTEGER"), ("uploaded_by", "INTEGER"),
-               ("created", "TEXT"), ("published_at", "TEXT"), ("published_by", "INTEGER")],
+               ("created", "TEXT"), ("published_at", "TEXT"), ("published_by", "INTEGER"),
+               ("meta", "TEXT"), ("reviewed_by", "INTEGER"), ("reviewed_at", "TEXT"),
+               ("edited_by", "INTEGER"), ("edited_at", "TEXT")],
+    "shifts": [("station", "TEXT"), ("break_minutes", "INTEGER"), ("break_text", "TEXT")],
+    "revisions": [("old_station", "TEXT"), ("new_station", "TEXT"),
+                  ("old_break", "INTEGER"), ("new_break", "INTEGER")],
     "overtime": [("ref", "TEXT"), ("ext_start", "TEXT")],
     "rates": [("set_by", "INTEGER"), ("created", "TEXT")],
     "notes": [("type", "TEXT NOT NULL DEFAULT 'general'")],
@@ -226,6 +266,7 @@ def _migrate(c):
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
     c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) "
               "WHERE email IS NOT NULL AND email <> ''")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(sha256)")
 
 
 def ensure_admin(c):
@@ -296,6 +337,11 @@ def init(demo=False):
         c.execute("INSERT OR IGNORE INTO rates(id,effective,hourly) VALUES(1,'2000-01-01','94.375')")
         for key, value in DEFAULTS:
             c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (key, value))
+        try:
+            from . import stations
+            stations.seed(c)
+        except Exception as exc:  # dictionary seed must not stop startup
+            print("Station guide seed note:", repr(exc))
         if demo:
             set_setting(c, "demo", "1")
             if not c.execute("SELECT 1 FROM users").fetchone():

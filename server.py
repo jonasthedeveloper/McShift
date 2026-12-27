@@ -73,8 +73,11 @@ def main(argv):
         if not has_users:
             print("No accounts yet. Set SHIFTWISE_ADMIN_USER and SHIFTWISE_ADMIN_PASSWORD (10+ characters), "
                   "then restart to create the first administrator. Or run with --demo for development accounts.")
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("OCR note: ANTHROPIC_API_KEY is not set. CSV and XLSX uploads work; PDF/JPG/PNG need it.")
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not gemini_key:
+        print("OCR note: GEMINI_API_KEY is not set. CSV and XLSX uploads work; PDF/JPG/PNG need it.")
+    elif not gemini_key.startswith(("AIza", "AQ.")):
+        print("OCR note: GEMINI_API_KEY is set but does not look like a Google AI Studio key (AIza... or AQ....). Use Test AI connection in the admin upload page.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

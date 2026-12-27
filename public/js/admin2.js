@@ -215,6 +215,13 @@ function admSettings() {
   page("System Settings", "", async host => {
     const s = await call("settings");
     Object.assign(appInfo, s);
+    let stationData = { source: "", stations: [] };
+    try { stationData = await call("stations"); } catch (e) { /* dictionary list stays empty */ }
+    const stationRows = (stationData.stations || []).map(st => `<tr>
+      <td class="nowrap"><span class="code-inline">${esc(st.code)}</span></td>
+      <td>${esc(st.name || "—")}</td>
+      <td class="muted small">${esc(st.area || "")}</td>
+    </tr>`).join("");
     const extra = `
       <div class="grid cols-2">
         <div class="card">
@@ -244,14 +251,50 @@ function admSettings() {
           ${s.ocr_configured ? badge("green", "Configured") : badge("amber", "Not configured")}
         </div>
         <div class="kv">
-          ${infoRow("Photo and PDF reading", s.ocr_configured ? "Ready · model " + esc(s.ocr_model) : "Set ANTHROPIC_API_KEY on the server and restart")}
+          ${infoRow("Photo and PDF reading", s.ocr_configured ? "Key is set · model " + esc(s.ocr_model) : "Set GEMINI_API_KEY in the server .env file or host environment and restart")}
           ${infoRow("CSV and XLSX", "Always available — no key needed")}
           ${infoRow("Optional integrations", "Pillow (image shrinking), SMTP (email) and Twilio (SMS) are optional and off unless configured")}
         </div>
-        ${!s.ocr_configured ? `<div class="warn-box">${ic("alert")}<div>Uploads of PDF, JPG, JPEG and PNG stop with a clear error until the key is set. The server must be restarted after changing environment variables.</div></div>` : ""}
+        ${!s.ocr_configured ? `<div class="warn-box">${ic("alert")}<div>Uploads of PDF, JPG, JPEG, PNG and WebP stop with a clear error until the key is set. The server must be restarted after changing environment variables.</div></div>` : (s.ocr_key_state === "unusual" ? `<div class="warn-box">${ic("alert")}<div>The saved key does not look like a Google AI Studio key. Gemini keys usually start with <span class="code-inline">AIza</span> or <span class="code-inline">AQ.</span>. Use Test AI connection to check it.</div></div>` : "")}
+        <div class="form-actions"><button type="button" class="btn soft sm" id="ocrTestBtn">${ic("refresh")} Test AI connection</button></div><div id="ocrTestResult"></div>
+      </div>
+      <div class="card card-pad grid">
+        <div><div class="card-title">Station Dictionary</div><div class="card-sub">Source: ${esc(stationData.source || "People Scheduler Stations Guide - Combined")}. Used to translate station codes on AI schedule scans. Printed codes are never corrected automatically; a code not in this list is shown as UNKNOWN STATION and flagged for review.</div></div>
+        <div class="table-wrap" style="max-height:280px;overflow:auto"><table class="review-table" style="min-width:0">
+          <thead><tr><th>Code</th><th>Station name</th><th>Area</th></tr></thead>
+          <tbody>${stationRows || `<tr><td colspan="3" class="muted">No stations in the dictionary.</td></tr>`}</tbody>
+        </table></div>
+        <form id="stationForm" class="form-stack">
+          <div class="field"><label for="stCode">Station code</label><input id="stCode" maxlength="20" placeholder="Example: GRINI" required></div>
+          <div class="field"><label for="stName">Station name</label><input id="stName" maxlength="80" placeholder="Example: Grill Initiator" required></div>
+          <div class="field"><label for="stArea">Area <span class="hint">Optional</span></label><input id="stArea" maxlength="80" placeholder="Example: Production Area / Grill Breakfast"></div>
+          <div class="form-actions"><button class="btn primary" type="submit">Add or update station</button></div>
+        </form>
       </div>`;
 
     settingsPage("System Settings", extra, h => {
+      const ocrBtn = $("#ocrTestBtn", h), ocrOut = $("#ocrTestResult", h);
+      if (ocrBtn && ocrOut) ocrBtn.onclick = async () => {
+        ocrBtn.disabled = true;
+        ocrOut.innerHTML = `<div class="info-box">${ic("refresh", "spin")}<div>Contacting the Gemini API to check the key and model…</div></div>`;
+        try {
+          const r = await call("ocr/test", {});
+          ocrOut.innerHTML = `<div class="success-box">${ic("check")}<div><b>AI connection works.</b><p>${esc(r.message || "The Gemini API accepted the key.")}</p><p>Model: <span class="code-inline">${esc(r.model || s.ocr_model)}</span></p></div></div>`;
+        } catch (ex) {
+          ocrOut.innerHTML = errorBlock(ex.message);
+        } finally {
+          ocrBtn.disabled = false;
+        }
+      };
+      const stForm = $("#stationForm", h);
+      if (stForm) stForm.onsubmit = async e => {
+        e.preventDefault();
+        try {
+          await call("stations", { code: $("#stCode", h).value.trim(), name: $("#stName", h).value.trim(), area: $("#stArea", h).value.trim() });
+          toast("Station dictionary updated.", "success");
+          admSettings();
+        } catch (ex) { toast(ex.message, "error"); }
+      };
       const orgForm = $("#orgForm", h);
       if (orgForm) orgForm.onsubmit = async e => {
         e.preventDefault();

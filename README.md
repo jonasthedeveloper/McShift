@@ -40,14 +40,32 @@ files are stored on disk under `storage/`.
 
 ## 3. Key features and functionalities
 
-- **Schedule upload and OCR review:** CSV, XLSX, PDF, PNG, JPG; 5 MB limit; file-type
-  check by magic bytes; every row is checked for unmatched names, duplicates,
-  blank cells, `?` marks and invalid time formats; nothing uncertain passes
-  silently. Times are never invented; a missing end time stays missing.
-- **Publishing and revisions:** publishing writes per-employee shifts, records a
-  publication, marks revisions and notifies employees. Reviewed rows are saved on
-  the draft, so a later revision starts from what was published. Creating a
-  revision copies a draft into a new draft.
+- **AI schedule scanning and review:** CSV, XLSX, PDF, PNG, JPG; 5 MB limit; file-type
+  check by magic bytes. Photos and PDFs (including multi-page and hour-timeline
+  schedules) are read by the Google Gemini API into structured JSON: employee
+  names, dates, military-time start/end, overnight shifts, stations, breaks,
+  OFF/RD and empty cells. Employees are matched by account: exact unique names
+  auto-match, close names only suggest (`NEEDS REVIEW`), unknown names stay
+  `UNMATCHED`, and similar names are never merged automatically. Every row shows
+  `VERIFIED`, `NEEDS REVIEW`, `UNMATCHED` or `INVALID` with confidence and issues.
+  Each employee day can hold several separate station blocks (for example TS
+  early and LOBBY late), each with its own time-in, time-out, code and guide
+  name. Station codes are matched against the **People Scheduler Stations Guide
+  - Combined** stored in the `stations` table: the printed code is kept, the
+  guide name is filled in, and a code not in the guide becomes `UNKNOWN STATION`
+  (GRINI is never treated as GRINIV or GRFINI). Declared hours (`Hrs`) are kept
+  as printed and compared with the calculated block hours; a difference is
+  flagged, never corrected automatically. Admins can correct names, times,
+  station blocks and declared hours, confirm matches, add station codes to the
+  dictionary, cancel an upload or skip rows before publishing. Nothing uncertain
+  is published silently.
+- **Duplicate protection, publishing and revisions:** exact duplicate uploads are
+  detected by SHA-256 and return a 409 warning before any new draft is created.
+  Publishing writes per-employee shifts with station/break data, records
+  publication history and who uploaded, reviewed, edited and published, and
+  notifies employees. Reviewed rows are saved on the draft; revisions preserve
+  history and notify affected employees. Creating a revision copies a draft into
+  a new draft.
 - **Employee views:** dashboard with today's duty, upcoming days and reminders;
   daily, weekly and monthly schedule views; 12/24-hour toggle; notifications;
   profile and password settings. Employees only ever receive their own schedule
@@ -104,7 +122,7 @@ administrators are created in Employee Management.
 - **Frontend:** plain HTML, CSS and JavaScript; no build step.
 - **Database:** SQLite (`data/shiftwise.db`).
 - **Production host:** PythonAnywhere (WSGI, Python 3.12).
-- **Optional services:** Anthropic API for PDF/PNG/JPG OCR; any SMTP server for
+- **Optional services:** Google Gemini API (free tier available) for PDF/PNG/JPG OCR; any SMTP server for
   password reset email; Pillow to shrink large photos.
 
 ## 6. System architecture
@@ -143,17 +161,17 @@ SHIFTWISE/
 │   ├── mailer.py                 SMTP reset email builder and sender (env: SMTP_*, APP_BASE_URL)
 │   ├── notices.py                Notifications, system settings, announcements, activity log
 │   ├── overtime.py               Overtime requests, cancellation, signed approval/rejection, approval records
-│   ├── reader.py                 File-type sniffing, XLSX reader, Anthropic OCR call, optional Pillow shrink
+│   ├── reader.py                 File-type sniffing, XLSX reader, Gemini structured AI scan, optional Pillow preprocess
 │   ├── reports.py                Report data and CSV / XLSX / PDF writers
 │   ├── salary.py                 Cutoffs, rate history, salary estimates, admin monitor
-│   └── schedule.py               CSV parsing/validation, drafts, publish, revise, documents
+│   └── schedule.py               AI/CSV parsing, employee matching, statuses, drafts, publish, revise, documents
 ├── public/                       Front end (plain HTML/CSS/JS, no build step)
 │   ├── index.html                App shell, loads styles and scripts
 │   ├── style.css                 Design system, components, calendar, modals, responsive rules
 │   ├── favicon.svg               Logo icon
 │   ├── manifest.webmanifest      Web app manifest
 │   └── js/                       core, employee, work, manager, admin, admin2, boot
-├── tests/                        unittest test suite (34 original + deployment tests)
+├── tests/                        unittest test suite (46 tests)
 │   ├── run.sh                    Portable test runner (finds Python 3.9+, honours PYTHON=...)
 │   └── test_*.py
 ├── scripts/                      Utility scripts
@@ -225,8 +243,10 @@ automatically when it exists; real environment variables always win. See
 
 | Variable | Purpose |
 |---|---|
-| `ANTHROPIC_API_KEY` | Enables PDF/JPG/PNG schedule reading through the Anthropic API. |
-| `OCR_MODEL` | OCR model name (default `claude-sonnet-4-5`). |
+| `GEMINI_API_KEY` | Enables AI schedule reading for PDF/JPG/JPEG/PNG/WebP through the Google Gemini API (server-side only). Get a free key from Google AI Studio (https://aistudio.google.com/apikey). Use **Test AI connection** on the admin upload or settings page to check the key and model. |
+| `OCR_MODEL` | AI model name (default `gemini-3.5-flash-lite`: free tier, reads images and PDF, supports structured output). |
+| `OCR_MAX_TOKENS` | Optional maximum output tokens for structured extraction (default `32000`). |
+| `OCR_THINKING_LEVEL` | Optional Gemini thinking level: `minimal`, `low`, `medium` or `high`. Empty uses the model default. |
 | `PORT` | Local server port (default `8000`; `--port` also works). |
 | `SHIFTWISE_DB` | SQLite database path (default `data/shiftwise.db`). |
 | `SHIFTWISE_STORAGE` | Folder for original documents and signatures (default `storage`). |
@@ -330,9 +350,9 @@ Notes for PythonAnywhere:
 - Session cookies get the `Secure` flag because WSGI sets `secure=True`.
 - Static files are served by the app itself; no separate static mapping is
   required.
-- Outbound internet on free accounts is restricted to whitelisted hosts. The
-  Anthropic OCR call and external SMTP may need a paid account or whitelisted
-  endpoints.
+- Outbound internet on free accounts is restricted to whitelisted hosts. Add
+  `generativelanguage.googleapis.com` (Gemini API) to the PythonAnywhere allow
+  list, or use a paid account. External SMTP may also need whitelisting.
 
 ## 13. GitHub update instructions
 
@@ -356,7 +376,7 @@ deploys automatically.
 |---|---|
 | `python` opens the Microsoft Store or does nothing | Use `py` on Windows or set `PYTHON=/full/path/to/python` for `tests/run.sh`. |
 | Port 8000 is busy | Use `python server.py --port 8080` or set `PORT`. |
-| "Photo and PDF reading is not set up" | Set `ANTHROPIC_API_KEY` in the process environment and restart. CSV/XLSX still work without it. |
+| "Photo and PDF reading is not set up" | Set `GEMINI_API_KEY` in `.env` or the process environment and restart. CSV/XLSX still work without it. |
 | "No accounts yet" on a fresh database | Set `SHIFTWISE_ADMIN_USER` and `SHIFTWISE_ADMIN_PASSWORD` (10+ characters), then restart. |
 | Database or storage not writable | Check folder permissions for `data/` and `storage/`, or set `SHIFTWISE_DB` and `SHIFTWISE_STORAGE` to writable paths. |
 | Login says "Too many attempts" | Wait 5 minutes after five failed attempts for that username from the same address. |
@@ -365,7 +385,9 @@ deploys automatically.
 | Reset link says invalid or expired | Links expire after 30 minutes and work once. Request a new link from Forgot password?. |
 | Existing user cannot use Forgot password | Their account has no email yet. An administrator can add it in Employee Management → Edit. |
 | Reset email link points to localhost | Set `APP_BASE_URL` to the public URL (for example `https://USERNAME.pythonanywhere.com`). |
-| Admin sees an OCR warning | Expected when `ANTHROPIC_API_KEY` is not set; CSV and XLSX uploads still work. |
+| Admin sees an OCR warning | Expected when `GEMINI_API_KEY` is not set; CSV and XLSX uploads still work. |
+| "Could not read the file" or AI service error | Check `GEMINI_API_KEY`, `OCR_MODEL`, that the key is active and restricted to the Gemini API, and the server's network access to `generativelanguage.googleapis.com`; no draft is saved on failure. |
+| Duplicate upload warning (409) | The exact file was uploaded before. Open the existing draft, or confirm "Upload anyway" to create a new revision draft. |
 | PythonAnywhere shows an import error | Check the WSGI file path and that `wsgi_app.py` sits in that folder; check the error log in the Web tab. |
 | Database migration needs a backup | `db.init()` writes one to `data/backups/` automatically; run `python scripts/backup_db.py` first if you want a manual copy. |
 
@@ -450,27 +472,46 @@ Existing accounts have no email until an administrator adds one in Employee
 Management (Edit account → Email address). Users can also see their email on the
 Profile page. New self-registered accounts already have one.
 
-## Photo and PDF reading (OCR)
+## Photo and PDF reading (AI scanning)
 
-CSV and XLSX schedules work with no extra configuration. PDF, PNG and JPG
-schedules are read through the Anthropic API when `ANTHROPIC_API_KEY` is set on the
-server:
+CSV and XLSX schedules work with no extra configuration. PDF, PNG, JPG, JPEG and
+WebP schedules are read through the Google Gemini API when `GEMINI_API_KEY` is
+set on the server (or in the project `.env` file). Get a free key from Google AI
+Studio (https://aistudio.google.com/apikey):
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...
-export OCR_MODEL=claude-sonnet-4-5   # optional
+export GEMINI_API_KEY=AIza...
+export OCR_MODEL=gemini-3.5-flash-lite   # optional, this is the default
+# export OCR_MAX_TOKENS=32000            # optional
+# export OCR_THINKING_LEVEL=minimal      # optional
 python server.py
 ```
 
-- If the key is missing, uploads return a clear "not set up" message; no fake
-  results are produced.
-- Uploaded schedule contents (including names) are sent to Anthropic and billed to
-  your key.
+- The AI reads the document structure (date-column tables or 0–23 hour timelines,
+  including multi-page PDFs) and returns validated structured JSON through the
+  Gemini response schema: layout, dates, names, start/end times, stations,
+  breaks, OFF/RD/empty cells, confidence and unclear flags.
+- Employee names are matched to active employee accounts by ID. Exact unique
+  matches auto-match; close names are suggestions only; unknown names are never
+  assigned or auto-created. Similar names such as JOS, JOSH and JOSHUA stay
+  separate.
+- The review preview shows statuses (`VERIFIED`, `NEEDS REVIEW`, `UNMATCHED`,
+  `INVALID`), confidence and issues. Publish is refused server-side while an AI
+  row still has unresolved uncertainty.
+- If the key is missing or the AI service is unavailable, uploads return a clear
+  error and no draft is saved; no fake results are produced.
+- Uploaded schedule contents (including names) are sent to Google's Gemini API
+  and count against your Gemini API plan (the free tier has per-minute and
+  per-day request limits). The key is read on the server only and never sent to
+  the browser.
 - The upload type comes from the file bytes, never the extension.
-- Pillow is optional (`pip install pillow`); when installed, large photos are
-  shrunk before upload.
-- The real OCR call against Anthropic was **not** executed while building this
-  package (no API key was available); the missing-key path is tested.
+- Pillow is optional (`pip install pillow`); when installed, photos are rotated by
+  EXIF, upscaled when small, contrast-enhanced and sharpened before upload.
+- Exact duplicate files are detected by SHA-256; re-uploading warns first and can
+  create a new revision draft only after confirmation.
+- The real OCR call against Gemini is run with
+  `py scripts/live_ocr_test.py --expect tests/live_schedule_expectations.json`
+  once `GEMINI_API_KEY` is set on the machine. It is never run with a fake key.
 
 ## Notes and limits
 

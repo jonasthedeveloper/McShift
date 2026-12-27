@@ -179,16 +179,22 @@ Screenshots now in `screenshots/`: `01-login-desktop.png`, `02-admin-dashboard.p
 `05-employee-schedule-week-mobile.png`, `06-employee-management-mobile.png` and
 `07-ocr-recognition.png`.
 
-Limits of this pass: real OCR for PDF/images still needs `ANTHROPIC_API_KEY` and was not run;
-report downloads and the signature-approval persistence path were covered by the automated tests
-and the approval was also exercised in the UI. Phone widths used Chromium viewport resizing, not a
-physical phone.
+Limits of this pass: the full AI scan pipeline (image/PDF payload, structured tool schema, matching,
+review statuses, duplicate 409, save/publish/revision, notifications and dashboard station/break)
+is covered by `tests/test_ai_scan.py` using a local fake Gemini generateContent API via `OCR_API_URL`.
+No real `GEMINI_API_KEY` was available, so a live call to Gemini with an actual schedule photo
+was not run. The 5-step upload/review/publish screen and employee dashboard were exercised in the
+local browser with the same fake AI service.
 
 ## Not verified / not covered
 
-- **Real OCR call:** no `ANTHROPIC_API_KEY` was available, so PDF/PNG/JPG reading against the Anthropic API was not executed. The missing-key error path, file-type sniffing, CSV and XLSX paths are tested.
+- **Real Gemini API call:** no `GEMINI_API_KEY` was available, so PDF/PNG/JPG/WebP reading against the live Gemini API was not executed. The request shape, base64 inline image and PDF parts, response schema, error mapping (400 key refused/401/403/404 model missing/429/500/unreachable/MAX_TOKENS) and missing-key path are tested against a local fake API; CSV and XLSX paths are tested directly. Set `GEMINI_API_KEY` on the server and upload one real printed schedule photo, or run `py scripts/live_ocr_test.py --expect tests/live_schedule_expectations.json`, to verify live recognition quality.
 - **PythonAnywhere deploy workflow:** `.github/workflows/deploy.yml` and `.github/deploy_pythonanywhere.py` were not run against PythonAnywhere (no credentials). The WSGI entry point itself is covered with a synthetic environ, and the deploy script's URL/upload logic was not exercised live.
 - **Email delivery:** SMTP sending was tested against a local in-process plain SMTP receiver and the connection-failure path; no real external provider, STARTTLS/SSL or authenticated login was tested because no credentials were available.
 - **Optional extras:** Pillow image shrinking and Twilio SMS are not integrated. SMTP is now used only for password reset email; other notifications stay in-app.
 - **Mobile viewport:** pages were checked at 320–430 px in resized Chromium (desktop engine); real-device touch scrolling and soft-keyboard behaviour were not tested.
 - **Deployment database:** the additive migration was tested by `TestMigration` on a stage-3 style SQLite database, not on a copy of a real production database.
+
+### OCR configuration and connection checks
+
+Tests also cover `.env` loading (UTF-8, UTF-8 BOM, UTF-16, `export`, inline comments, empty environment variables filled from the file, non-empty environment variables winning), the `POST /api/ocr/test` admin-only connection check against the Gemini model endpoint (success, model not available, refused key, missing key, no key in the response), key-format state in settings, and automatic retry after a temporary service error. A live Gemini call and the three real photos still need a valid `GEMINI_API_KEY`; run `py scripts/live_ocr_test.py --expect tests/live_schedule_expectations.json` on the machine that holds the key.

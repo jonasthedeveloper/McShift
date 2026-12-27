@@ -25,7 +25,7 @@ os.chdir(PROJECT)
 
 # Optional: set variables directly instead of using .env.
 # os.environ.setdefault("APP_BASE_URL", "https://%s.pythonanywhere.com" % USERNAME)
-# os.environ.setdefault("ANTHROPIC_API_KEY", "sk-ant-...")
+# os.environ.setdefault("GEMINI_API_KEY", "AIza...")
 # os.environ.setdefault("SMTP_HOST", "smtp.gmail.com")
 # os.environ.setdefault("SMTP_PORT", "587")
 # os.environ.setdefault("SMTP_USERNAME", "no-reply@example.com")
