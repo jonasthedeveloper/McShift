@@ -10,7 +10,7 @@ import time
 import urllib.parse
 from http.cookies import SimpleCookie
 
-from . import accounts, auth, dashboard, db, notices, overtime, reader, reports, salary, schedule, stations
+from . import accounts, auth, dashboard, db, notices, overtime, reader, reports, salary, scan, schedule, stations
 from .http_util import Fail, Reply, need
 
 BASE = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -24,7 +24,7 @@ STATIC = {
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
 }
-for _name in ("core", "employee", "work", "manager", "admin", "admin2", "boot"):
+for _name in ("core", "employee", "scan", "work", "manager", "admin", "admin2", "boot"):
     STATIC[f"/js/{_name}.js"] = (f"js/{_name}.js", "text/javascript; charset=utf-8")
 
 CSP = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
@@ -40,7 +40,7 @@ HEADERS = [
 FAILS = {}  # in-process login rate limiting: (ip, username) -> [timestamps]
 MAX_JSON = 8_000_000
 
-MODULES = (dashboard, accounts, schedule, overtime, salary, notices, reports, stations)
+MODULES = (dashboard, accounts, scan, schedule, overtime, salary, notices, reports, stations)
 
 
 def api(c, method, path, query, body, user, sess, ip, token_header, out, secure, base_url=""):

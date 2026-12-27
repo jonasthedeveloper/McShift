@@ -88,6 +88,14 @@ not official payroll; holiday pay, night differential, deductions and premiums a
 Limits: the extension must start within 8 hours after the shift ends, last from 1 minute up to
 8 hours, and the shift plus gap plus extension must be under 24 hours.
 
+### Scan My Schedule
+Employees can photograph or upload the complete printed schedule and extract only their own duty.
+Choose **Scan My Schedule**, then **Take a Photo** or **Upload a Schedule** (JPG, JPEG, PNG or PDF, up to 5 MB,
+multiple pages). The system reads the printed name, finds the row that matches the signed-in account and
+shows only that employee's entries. Review the personal preview, edit incorrect values, rescan, cancel or
+**Confirm and Submit**. Scans are saved as **PENDING_VERIFICATION** and do not change payroll until a
+manager or administrator approves them. Only the signed-in employee's own scan history is visible.
+
 ### Notifications, Profile and Settings
 - **Notifications:** filter All / Unread, mark one or all as read. Types include schedule published, schedule updated, upcoming-duty reminder, overtime submitted/approved/rejected, and announcements.
 - **Profile:** view account details (username, email, role, employment type), view your display name and change it. Your role and employment type are managed by an administrator.
@@ -147,6 +155,13 @@ The table has one row per employee found in the file:
 - Blank cells, `?` marks, low confidence, unclear values/stations, invalid text, station codes outside the guide and declared vs calculated hour differences are highlighted live. A difference such as declared 6.0 vs calculated 5.0 (CHARLES: 18:00-23:00 GRINI) is kept as printed and flagged **NEEDS REVIEW**; it is never changed automatically.
 - **Publish Schedule** refuses to publish while AI rows still need attention (unmatched account, unconfirmed close name, unclear/low-confidence cell, station code not in the guide, declared hours that do not match calculated hours, missing end time or invalid break). Confirming a row (or correcting the cell) accepts the reviewed values. After confirmation and publishing, shifts and station blocks are written, employees are notified and the publication is logged.
 - **Create revision** copies this draft into a new draft ("Revision of ...") using the reviewed rows, so you can adjust entries and publish again. Changed entries increment their revision, record old/new station and break, and notify affected employees.
+
+### Employee Scans
+Review employee-submitted scans. Filter pending, approved or rejected. Each review shows the employee,
+matched printed name, entries, comparison with the official schedule (**MATCHED**, **CONFLICT** or
+**NO_OFFICIAL_SCHEDULE**) and an audit trail. Managers and administrators can approve, reject or correct
+the entries. Approval writes the scanned entries into the official schedule as a revision. Employee scans
+never change payroll until approved.
 
 ### Schedule Management
 Three tabs:

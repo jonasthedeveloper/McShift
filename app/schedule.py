@@ -1237,6 +1237,11 @@ def publish(c, draft, rows, user, need):
     c.execute("INSERT INTO publications(draft_id, filename, published_by, employees, entries, updates) VALUES(?,?,?,?,?,?)",
               (draft["id"], draft["filename"], user["id"], len(seen), len(plan),
                sum(len(v) for v in updated.values())))
+    c.execute(
+        "UPDATE scan_uploads SET status='PUBLISHED', verification_status='VERIFIED', entries_count=?, "
+        "needs_review=0 WHERE id=(SELECT id FROM scan_uploads WHERE uploader_role<>'employee' "
+        "AND original_filename=? AND document_id IS ? ORDER BY id DESC LIMIT 1)",
+        (len(plan), draft["filename"], draft["document_id"] if "document_id" in draft.keys() else None))
     db.log(c, user["id"], "Published schedule",
            f"draft #{draft['id']} ({draft['filename']}): {len(plan)} entries for {len(seen)} employee(s); "
            f"{sum(len(v) for v in added.values())} new, {sum(len(v) for v in updated.values())} updated")
@@ -1369,6 +1374,11 @@ def route(c, method, path, query, body, user, need):
                     auto_pub = publish(c, draft_row, prepared, user, need)
                 except Fail:
                     auto_pub = None
+        try:
+            from . import scan as scan_mod
+            scan_mod._apply_official_upload(c, user, draft_row, rows, used_ocr, raw, filename, digest, meta, auto_pub)
+        except Exception as exc:  # scanning history must not block an official upload
+            print("Official scan history note:", repr(exc))
         row = c.execute("SELECT * FROM drafts WHERE id=?", (draft.lastrowid,)).fetchone()
         result = draft_detail(c, row, employees)
         result["ocr"] = used_ocr
@@ -1389,6 +1399,10 @@ def route(c, method, path, query, body, user, need):
         need(draft, 404, "Draft not found.")
         need(not draft["published"], 400, "A published schedule cannot be cancelled. Use Create revision instead.")
         c.execute("DELETE FROM drafts WHERE id=?", (draft["id"],))
+        c.execute("UPDATE scan_uploads SET status='CANCELLED' WHERE id=(SELECT id FROM scan_uploads "
+                  "WHERE uploader_role<>'employee' AND original_filename=? AND document_id IS ? "
+                  "AND status='REVIEW' ORDER BY id DESC LIMIT 1)",
+                  (draft["filename"], draft["document_id"] if "document_id" in draft.keys() else None))
         db.log(c, user["id"], "Cancelled schedule upload",
                f"draft #{draft['id']} ({draft['filename']})")
         return {"ok": True, "id": draft["id"]}

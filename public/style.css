@@ -1009,3 +1009,42 @@ details.fold pre { margin: 0; padding: 12px 14px; font-size: 12px; line-height: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* AI Schedule Scanner: employee self-service and reviewer UI */
+.scan-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.scan-pick { flex-wrap: wrap; gap: 10px; }
+.scan-pick .btn { flex: 1 1 160px; justify-content: center; }
+.scan-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.scan-thumb { border: 1px solid var(--line); border-radius: 12px; padding: 8px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+.scan-thumb img { width: 100%; height: 130px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
+.scan-pdf { height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: center; font-size: 12px; word-break: break-word; }
+.scan-pdf .icon { width: 26px; height: 26px; color: var(--red); }
+.scan-thumb-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.scan-thumb-actions .btn { padding: 5px 8px; min-height: 32px; font-size: 12px; }
+.scan-file-name { word-break: break-word; }
+.scan-blk-list { margin-top: 4px; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.scan-issue { margin-top: 3px; font-size: 11px; color: var(--amber); line-height: 1.3; }
+.scan-diff { margin-top: 4px; font-size: 11px; color: var(--red-700); line-height: 1.3; }
+.scan-sub { margin-top: 3px; }
+.scan-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.scan-actions { flex-wrap: wrap; gap: 8px; }
+.scan-edit { display: grid; gap: 10px; }
+.scan-edit-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.scan-blocks { display: grid; gap: 8px; }
+.scan-blocks.hidden { display: none; }
+.scan-blocks .block-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.scan-blocks input[type="text"] { width: 92px; text-transform: uppercase; }
+.scan-blocks input[type="time"] { width: 118px; }
+.scan-hist-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--surface-2); display: grid; gap: 8px; }
+.scan-hist-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.scan-audit { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; }
+.crop-stage { position: relative; display: inline-block; max-width: 100%; margin: 8px auto 12px; touch-action: none; user-select: none; cursor: crosshair; border-radius: 10px; overflow: hidden; background: #111; }
+.crop-stage img { display: block; max-width: 100%; max-height: 60vh; pointer-events: none; }
+.crop-sel { position: absolute; border: 2px solid #FFC72C; background: rgba(218, 41, 28, .18); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .38); pointer-events: none; }
+.scan-progress { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+@media (max-width: 640px) {
+  .scan-pick .btn { flex: 1 1 100%; }
+  .scan-blocks input[type="time"] { width: 104px; }
+  .scan-blocks input[type="text"] { width: 80px; }
+  .scan-actions .btn { flex: 1 1 100%; justify-content: center; }
+}

@@ -75,7 +75,8 @@ function empDashboard() {
         <div class="hero-top">
           <div><div class="hero-greeting">${esc(greet)}, ${esc(first)}</div><div class="hero-date">${fmtDayLong(d.today)}</div></div>
           <div class="quick-actions">
-            <a class="btn light" href="#overtime">${ic("plus")} Request overtime</a>
+            <a class="btn light" href="#scan">${ic("camera")} Scan My Schedule</a>
+            <a class="btn ghost-side" href="#overtime">${ic("plus")} Request overtime</a>
             <a class="btn ghost-side" href="#salary">${ic("wallet")} Earnings</a>
           </div>
         </div>
@@ -240,8 +241,10 @@ function empSchedule() {
     const list = await call("shifts");
     const shifts = Object.fromEntries(list.map(s => [s.day, s]));
     host.innerHTML = `<div class="info-box">${ic("info")}<div>This is your published crew schedule. Work days, rest days and revised entries come from the schedule your administrator published. Use the time button in the top bar to switch between 12-hour and 24-hour time.</div></div>
-      <div id="schedHost"></div>`;
+      <div id="schedHost"></div>
+      <div id="myScans" class="grid"></div>`;
     renderScheduler($("#schedHost", host), shifts, empState);
+    loadMyScans(host);
   });
 }
 

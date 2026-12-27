@@ -97,6 +97,9 @@ def tearDownModule():
         c = db.connect()
         with c:
             marks = ",".join("?" for _ in TEST_FILENAMES)
+            c.execute("DELETE FROM scan_audit WHERE scan_id IN (SELECT id FROM scan_uploads WHERE original_filename IN (%s))" % marks, TEST_FILENAMES)
+            c.execute("DELETE FROM employee_scan_entries WHERE scan_id IN (SELECT id FROM scan_uploads WHERE original_filename IN (%s))" % marks, TEST_FILENAMES)
+            c.execute("DELETE FROM scan_uploads WHERE original_filename IN (%s)" % marks, TEST_FILENAMES)
             c.execute("DELETE FROM publications WHERE filename IN (%s) OR draft_id IN "
                       "(SELECT id FROM drafts WHERE filename IN (%s))" % (marks, marks), TEST_FILENAMES + TEST_FILENAMES)
             c.execute("DELETE FROM revisions WHERE day LIKE '2031-%' OR day=?", (TODAY,))

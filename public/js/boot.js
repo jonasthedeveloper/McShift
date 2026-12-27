@@ -7,6 +7,7 @@ const PAGES = {
     items: {
       dashboard: { label: "Employee Dashboard", icon: "dashboard", fn: () => empDashboard(), title: "Employee Dashboard", sub: "Your work summary for today" },
       schedule: { label: "My Work Schedule", icon: "calendar", fn: () => empSchedule(), title: "My Work Schedule", sub: "Daily, weekly and monthly views of your published schedule" },
+      scan: { label: "Scan My Schedule", icon: "camera", fn: () => empScan(), title: "Scan My Schedule", sub: "Take a photo or upload the printed schedule to read your own duty" },
       salary: { label: "Earnings Overview", icon: "wallet", fn: () => empSalary(), title: "Earnings Overview", sub: "Cutoff estimates from scheduled hours and approved overtime" },
       overtime: { label: "Overtime Requests", icon: "send", fn: () => overtimePage(), title: "Overtime Requests", sub: "Request extra hours and follow their approval status" },
       notes: { label: "Notifications", icon: "bell", fn: () => notesPage(), title: "Notifications", sub: "Schedule updates, overtime decisions and announcements" },
@@ -22,6 +23,7 @@ const PAGES = {
       records: { label: "Overtime Records", icon: "list", fn: () => mgrRecords(), title: "Overtime Records", sub: "All requests with original shift, extension and status" },
       schedules: { label: "Crew Schedule", icon: "calendar", fn: () => mgrSchedules(), title: "Crew Schedule", sub: "Read-only view of published employee schedules" },
       history: { label: "Approval History", icon: "shield", fn: () => mgrHistory(), title: "Approval History", sub: "Signed approval records" },
+      scans: { label: "Scan Reviews", icon: "camera", fn: () => scanReviewPage(), title: "Scan Reviews", sub: "Review employee-scanned schedules and conflicts" },
       notes: { label: "Notifications", icon: "bell", fn: () => notesPage(), title: "Notifications", sub: "Overtime requests and announcements" },
       settings: { label: "Settings", icon: "settings", fn: () => mgrSettings(), title: "Settings", sub: "Time format, password and account security" }
     }
@@ -30,8 +32,9 @@ const PAGES = {
     default: "dashboard",
     items: {
       dashboard: { label: "Dashboard", icon: "dashboard", fn: () => admDashboard(), title: "Administrator Dashboard", sub: "System overview and schedule activity" },
-      upload: { label: "Schedule Upload", icon: "upload", fn: () => admUpload(), title: "Schedule Upload", sub: "Upload one complete printed schedule for all employees" },
+      upload: { label: "Official Schedule Upload", icon: "upload", fn: () => admUpload(), title: "Official Schedule Upload", sub: "Upload one complete printed schedule for all employees" },
       ocr: { label: "OCR Recognition", icon: "file", fn: () => admOcr(), title: "OCR Recognition", sub: "Check extracted names, matches and shift cells before publishing" },
+      scans: { label: "Employee Scans", icon: "camera", fn: () => scanReviewPage(), title: "Employee Scan Reviews", sub: "Review employee-scanned schedules, conflicts and history" },
       schedules: { label: "Schedule Management", icon: "calendar", fn: () => admSchedules(), title: "Schedule Management", sub: "Publications, uploads and change history" },
       employees: { label: "Employee Management", icon: "users", fn: () => admEmployees(), title: "Employee Management", sub: "Create, edit, deactivate and reset employee accounts" },
       overtime: { label: "Overtime Management", icon: "send", fn: () => admOvertime(), title: "Overtime Management", sub: "All overtime requests and approval records" },

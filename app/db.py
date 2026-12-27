@@ -159,6 +159,63 @@ CREATE TABLE IF NOT EXISTS shift_blocks(
   created TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_blocks_user_day ON shift_blocks(user_id, day);
+CREATE TABLE IF NOT EXISTS scan_uploads(
+  id INTEGER PRIMARY KEY,
+  uploaded_by INTEGER REFERENCES users(id),
+  uploader_role TEXT NOT NULL DEFAULT 'employee',
+  employee_id INTEGER REFERENCES users(id),
+  source_type TEXT NOT NULL DEFAULT 'EMPLOYEE_SCANNED',
+  original_filename TEXT,
+  document_id INTEGER REFERENCES documents(id),
+  sha256 TEXT,
+  meta TEXT,
+  schedule_dates TEXT,
+  detected_count INTEGER NOT NULL DEFAULT 0,
+  entries_count INTEGER NOT NULL DEFAULT 0,
+  needs_review INTEGER NOT NULL DEFAULT 0,
+  matched_name TEXT,
+  matching_status TEXT,
+  verification_status TEXT NOT NULL DEFAULT 'PENDING_VERIFICATION',
+  comparison_status TEXT,
+  ocr_confidence REAL,
+  status TEXT NOT NULL DEFAULT 'PREVIEW',
+  review_note TEXT,
+  reviewed_by INTEGER REFERENCES users(id),
+  reviewed_at TEXT,
+  created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_scans_user ON scan_uploads(uploaded_by, id);
+CREATE INDEX IF NOT EXISTS idx_scans_employee ON scan_uploads(employee_id, status);
+CREATE TABLE IF NOT EXISTS employee_scan_entries(
+  id INTEGER PRIMARY KEY,
+  scan_id INTEGER NOT NULL REFERENCES scan_uploads(id) ON DELETE CASCADE,
+  employee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  start TEXT,
+  "end" TEXT,
+  off INTEGER NOT NULL DEFAULT 0,
+  station TEXT,
+  station_name TEXT,
+  blocks TEXT,
+  declared_hours REAL,
+  calculated_hours REAL,
+  confidence REAL,
+  validation_status TEXT,
+  issues TEXT,
+  comparison_status TEXT,
+  official_diff TEXT,
+  source_type TEXT DEFAULT 'EMPLOYEE_SCANNED',
+  UNIQUE(scan_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_scan_entries_scan ON employee_scan_entries(scan_id, day);
+CREATE TABLE IF NOT EXISTS scan_audit(
+  id INTEGER PRIMARY KEY,
+  scan_id INTEGER REFERENCES scan_uploads(id) ON DELETE CASCADE,
+  actor_id INTEGER REFERENCES users(id),
+  action TEXT,
+  details TEXT,
+  created TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS notes(
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

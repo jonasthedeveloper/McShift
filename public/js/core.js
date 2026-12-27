@@ -13,6 +13,7 @@ const pad = n => String(n).padStart(2, "0");
 /* ---------- Icons (inline SVG, currentColor) ---------- */
 const ICONS = {
   dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+  camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
   wallet: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 14h3"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -229,7 +230,10 @@ const STATUS_TONE = {
   pending: "amber", approved: "green", rejected: "red", cancelled: "gray",
   active: "green", inactive: "gray", employee: "gray", manager: "amber", admin: "red",
   published: "green", review: "amber",
-  "VERIFIED": "green", "NEEDS REVIEW": "amber", "UNMATCHED": "red", "INVALID": "red", skipped: "gray"
+  "VERIFIED": "green", "NEEDS REVIEW": "amber", "UNMATCHED": "red", "INVALID": "red", skipped: "gray",
+  "PENDING_VERIFICATION": "amber", "VERIFIED_EMPLOYEE_SCAN": "green", "MATCHED": "green", "CONFLICT": "red",
+  "REJECTED": "red", "APPROVED": "green", "SUBMITTED": "blue", "PREVIEW": "gray", "PUBLISHED": "green",
+  "REVIEW": "amber", "PARTIAL": "amber", "NO_OFFICIAL_SCHEDULE": "gray", "CANCELLED": "gray", "OFFICIAL": "blue"
 };
 function badge(status, text) {
   const s = String(status || "");

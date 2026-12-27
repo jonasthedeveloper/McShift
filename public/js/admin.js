@@ -76,7 +76,7 @@ function scanProgressHtml(stage, elapsed) {
 }
 
 function admUpload() {
-  page("Schedule Upload", "", async host => {
+  page("Official Schedule Upload", "", async host => {
     let settings = appInfo;
     try { settings = await call("settings"); Object.assign(appInfo, settings); } catch (e) { /* keep defaults */ }
     const ocrTest = `<div class="form-actions"><button type="button" class="btn soft sm" id="ocrTestBtn">${ic("refresh")} Test AI connection</button></div><div id="ocrTestResult"></div>`;
@@ -89,7 +89,7 @@ function admUpload() {
       ${ocrNote}
       <div class="grid cols-1-2">
         <div class="card">
-          <div class="card-head"><div><div class="card-title">Upload One Complete Schedule</div><div class="card-sub">One file for all employees. PDF (including multi-page), JPG, JPEG, PNG, WebP, XLSX or CSV. Maximum 5 MB.</div></div></div>
+          <div class="card-head"><div><div class="card-title">Upload One Complete Official Schedule</div><div class="card-sub">One file for all employees. PDF (including multi-page), JPG, JPEG, PNG, WebP, XLSX or CSV. Maximum 5 MB.</div></div></div>
           <div class="card-body grid">
             <label class="dropzone" id="drop" for="fileInput">
               ${ic("upload")}
